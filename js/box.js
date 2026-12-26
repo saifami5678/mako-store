@@ -12,7 +12,9 @@
   addEventListener('unhandledrejection', (e) => out.postMessage({ mako: 'error', text: String(e.reason?.message || e.reason) }, '*'));
   out.postMessage({ mako: 'ready' }, '*');
 
-  function start({ files, entry, saves, internet, own: trusted }) {
+  async function start({ files, entry, saves, internet, own: trusted }) {
+    // Big files arrive as Blobs, which cost no memory. Only text has to be read before the game starts.
+    await Promise.all(files.map(async (f) => { if (f.blob && /\.(html?|css|m?js)$/i.test(f.path)) f.buf = await f.blob.arrayBuffer(); }));
     if (!internet) for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection']) try { delete window[k]; window[k] = undefined; } catch { /* not there */ }
     const map = new Map(files.map((f) => [f.path, f])), low = new Map(files.map((f) => [f.path.toLowerCase(), f.path]));
     const folder = (p) => ROOT + p.slice(0, p.lastIndexOf('/') + 1), read = (p) => new TextDecoder().decode(map.get(p).buf);
@@ -30,7 +32,7 @@
     const urlOf = (p) => {
       if (urls.has(p)) return urls.get(p); const f = map.get(p);
       if (/\.css$/i.test(p) && !busy.has(p)) { busy.add(p); return blob(p, css(read(p), ROOT + p), f.type); }
-      return blob(p, f.buf, f.type);
+      return blob(p, f.buf || f.blob, f.type);
     };
 
     /* Modules. Every import inside the game is renamed to "@@/path", and an import map says where that is. */
@@ -68,8 +70,8 @@
     /* Loading files from code. */
     const swap = (v) => { const p = find(v); return p ? urlOf(p) : v; };
     const realFetch = window.fetch.bind(window);
-    window.fetch = async (input, init) => { const p = find(input?.url ?? input); if (p === null) return realFetch(input, init); if (!p) return new Response('Not found', { status: 404, statusText: 'Not Found' }); const f = map.get(p); return new Response(f.buf.slice(0), { status: 200, headers: { 'Content-Type': f.type, 'Content-Length': f.buf.byteLength } }); };
-    const xo = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function (m, u, ...r) { const p = find(u); return p ? xo.call(this, 'GET', blob('x:' + p, map.get(p).buf, map.get(p).type), ...r) : xo.call(this, m, u, ...r); };
+    window.fetch = async (input, init) => { const p = find(input?.url ?? input); if (p === null) return realFetch(input, init); if (!p) return new Response('Not found', { status: 404, statusText: 'Not Found' }); const f = map.get(p), all = f.blob || f.buf, total = f.blob ? f.blob.size : f.buf.byteLength, want = /^bytes=(\d+)-(\d*)$/.exec(new Headers(init?.headers || input?.headers).get('range') || ''); if (want) { const a = +want[1], b = Math.min(want[2] ? +want[2] : Infinity, total - 1); return new Response(all.slice(a, b + 1), { status: 206, headers: { 'Content-Type': f.type, 'Content-Length': b - a + 1, 'Content-Range': `bytes ${a}-${b}/${total}` } }); } return new Response(f.blob || f.buf.slice(0), { status: 200, headers: { 'Content-Type': f.type, 'Content-Length': total } }); };
+    const xo = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function (m, u, ...r) { const p = find(u); return p ? xo.call(this, 'GET', (urls.get('x:' + p) || blob('x:' + p, map.get(p).buf || map.get(p).blob, map.get(p).type)), ...r) : xo.call(this, m, u, ...r); };
     const prop = (C, k, f = swap) => { const d = C && Object.getOwnPropertyDescriptor(C.prototype, k); if (d?.set) Object.defineProperty(C.prototype, k, { ...d, set(v) { d.set.call(this, f(v, this)); } }); };
     const script = (v, el) => { const p = find(v); return !p ? v : el.type === 'module' ? moduleUrl(p) : urlOf(p); };
     const set = (v) => String(v).split(',').map((x) => { const [u, ...r] = x.trim().split(/\s+/); return [swap(u), ...r].join(' '); }).join(', ');

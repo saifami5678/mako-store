@@ -7,17 +7,20 @@ const tokenKey = () => `mako.token:${state.server}`;
 export const authHeaders = () => { const t = state.server && mem.get(tokenKey()); return t ? { Authorization: `Bearer ${t}` } : {}; };
 export const file = (p) => new URL(p, state.server).href;
 
-export async function call(method, path, body) {
+/** quiet: a lost connection does not count as the server being off. Used by uploads, which simply try again. */
+export async function call(method, path, body, { quiet = false, ms = 3e4 } = {}) {
   if (!state.server) throw new Error('The server is off right now.');
-  let r; try { r = await fetch(new URL(path, state.server), { method, headers: { ...authHeaders(), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }); } catch { state.server = null; state.me = null; throw new Error('The server did not answer. Check that it is switched on.'); }
+  let r; try { r = await fetch(new URL(path, state.server), { method, headers: { ...authHeaders(), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(ms) }); } catch { if (!quiet) { state.server = null; state.me = null; } throw Object.assign(new Error('The server did not answer. Check that it is switched on.'), { network: true }); }
   const j = await r.json().catch(() => ({})); if (r.status === 401 && state.me) { state.me = null; mem.set(tokenKey(), null); }
-  if (!r.ok) throw Object.assign(new Error(j.error || 'The server had a problem. Try again.'), { report: j.report }); return j;
+  if (!r.ok) throw Object.assign(new Error(j.error || 'The server had a problem. Try again.'), { report: j.report, status: r.status }); return j;
 }
 /** Sends a file and reports how far it is. */
 export const send = (method, path, blob, step) => new Promise((ok, no) => {
   const x = new XMLHttpRequest(); x.open(method, new URL(path, state.server)); for (const [k, v] of Object.entries(authHeaders())) x.setRequestHeader(k, v);
-  x.upload.onprogress = (e) => { if (e.lengthComputable) step?.(e.loaded / e.total); };
-  x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch { /* handled below */ } if (x.status < 300) ok(j); else no(Object.assign(new Error(j.error || 'The upload did not finish. Try again.'), { report: j.report })); };
+  // A connection can die without saying so: 20 seconds without movement, or 3 minutes without an answer once everything is sent.
+  let dog; const alive = (ms = 2e4) => { clearTimeout(dog); dog = setTimeout(() => x.abort(), ms); }; alive(); x.upload.onload = () => alive(18e4); x.onloadend = () => clearTimeout(dog); x.onabort = () => no(new Error('The connection stopped. Trying again.'));
+  x.upload.onprogress = (e) => { if (e.loaded < e.total) alive(); if (e.lengthComputable) step?.(e.loaded / e.total); };
+  x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch { /* handled below */ } if (x.status < 300) ok(j); else no(Object.assign(new Error(j.error || 'The upload did not finish. Try again.'), { report: j.report, status: x.status })); };
   x.onerror = () => no(new Error('The upload was cut off. Check the connection and try again.')); x.send(blob);
 });
 export async function signIn(kind, body) { const r = await call('POST', `api/${kind}`, body); mem.set(tokenKey(), r.token); state.me = r.me; }
@@ -30,6 +33,9 @@ async function reach(url) {
 export const tidyServer = (s) => { try { const u = new URL(/^https?:\/\//.test(s) ? s : 'https://' + s); if (!/^https?:$/.test(u.protocol)) return null; return u.origin + '/'; } catch { return null; } };
 export async function connect(url) { const j = await reach(url); if (!j) return false; state.server = url; state.needsOwner = j.needsOwner; state.limits = j.limits; state.me = (await call('GET', 'api/me').catch(() => ({}))).me || null; return true; }
 
+/** The server and account used last time, without loading the whole store. For the player. */
+export async function quickConnect() { const url = mem.get('mako.last'); return !!url && !!mem.get(`mako.token:${url}`) && connect(url); }
+
 export async function load() {
   const json = (p) => fetch(new URL(p, HOME)).then((r) => r.json());
   const [config, shelf] = await Promise.all([json('store.config.json').catch(() => ({})), json('catalog/catalog.json').catch(() => ({ apps: [] }))]);
@@ -38,7 +44,7 @@ export async function load() {
   const fromShelf = shelf.apps.map((a) => ({ ...a, base: HOME, builds: a.builds || {} })); state.apps = fromShelf;
   const own = /\.github\.io$/.test(location.hostname) ? null : HOME;
   for (const url of [...new Set([mem.get('mako.server'), own, config.server].filter(Boolean))]) if (await connect(url)) break;
-  if (state.server) try {
+  mem.set('mako.last', state.server); if (state.server) try {
     const live = await call('GET', 'api/catalog'); state.stats = live.stats; const ids = new Set(live.apps.map((a) => a.id)), gone = new Set(state.server === HOME ? live.removed : []);
     state.apps = [...live.apps.map(({ trusted, ...a }) => ({ ...a, base: state.server, live: true })), ...fromShelf.filter((a) => !ids.has(a.id) && !gone.has(a.id))];
   } catch { state.server = null; }

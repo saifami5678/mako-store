@@ -15,23 +15,42 @@
       ],
       "developer": "saifami5678",
       "trusted": true,
-      "updated": "2026-12-26T03:39:51.000Z",
+      "updated": "2026-12-26T06:32:50.000Z",
       "icon": "catalog/images/sbs-cycle-751bc8b794.png",
       "shots": [
-        "catalog/images/sbs-cycle-58598baaf7.jpg",
-        "catalog/images/sbs-cycle-6c798d0a9c.jpg",
-        "catalog/images/sbs-cycle-4a05d6e4d0.jpg",
+        "catalog/images/sbs-cycle-7fd311e296.jpg",
+        "catalog/images/sbs-cycle-22020bac0f.jpg",
+        "catalog/images/sbs-cycle-32395b0bc9.jpg",
         "catalog/images/sbs-cycle-f1d9597094.jpg",
         "catalog/images/sbs-cycle-723563e4d1.jpg"
       ],
       "builds": {
         "web": {
-          "version": "2026.12.26",
-          "size": 1652486,
-          "sha256": "9e89e4a0a58367266cd05f097de72ab8df7a955bcbaa7c6a4fb1fd249f20a9b4",
-          "file": "catalog/packages/sbs-cycle-web-9e89e4a0a5.zip"
+          "version": "2026.12.26b",
+          "notes": "The newest version from GitHub, from the afternoon of 26 December.",
+          "size": 1592725,
+          "piece": 16000000,
+          "pieces": [
+            "0cae2b178a20f026ebc12f00826131a26b5d97af619c3820ed041364388f6575"
+          ],
+          "sha256": "0cae2b178a20f026ebc12f00826131a26b5d97af619c3820ed041364388f6575",
+          "file": "catalog/packages/sbs-cycle-web-0cae2b178a.zip"
         }
-      }
+      },
+      "history": [
+        {
+          "platform": "web",
+          "version": "2026.12.26b",
+          "notes": "The newest version from GitHub, from the afternoon of 26 December.",
+          "date": "2026-12-26T06:32:50.000Z"
+        },
+        {
+          "platform": "web",
+          "version": "2026.12.26",
+          "notes": "",
+          "date": "2026-12-26T03:39:51.000Z"
+        }
+      ]
     },
     {
       "id": "study-buddy",
@@ -58,10 +77,22 @@
         "web": {
           "version": "2026.12.22",
           "size": 15207474,
+          "piece": 16000000,
+          "pieces": [
+            "61897d5e80a875dd6f9564bac00e005729867152d00fb4221c8d2c270bbe282f"
+          ],
           "sha256": "61897d5e80a875dd6f9564bac00e005729867152d00fb4221c8d2c270bbe282f",
           "file": "catalog/packages/study-buddy-web-61897d5e80.zip"
         }
-      }
+      },
+      "history": [
+        {
+          "platform": "web",
+          "version": "2026.12.22",
+          "notes": "",
+          "date": "2026-12-22T03:20:30.000Z"
+        }
+      ]
     },
     {
       "id": "mako-music",
@@ -82,10 +113,23 @@
         "web": {
           "version": "2026.12.19",
           "size": 17610922,
+          "piece": 16000000,
+          "pieces": [
+            "8a54deeb58a009ea90733087c58655aa786ae589656753765e1c92897af561ff",
+            "2662b180a8bc403fa1514d8614e59b28f6e04b85aafad3354b44444efbdad7b4"
+          ],
           "sha256": "3e7bd290bb7021bf2775d1ddf6bdb2e8e56d37a9a8c20c40d9e11529dc640579",
           "file": "catalog/packages/mako-music-web-3e7bd290bb.zip"
         }
-      }
+      },
+      "history": [
+        {
+          "platform": "web",
+          "version": "2026.12.19",
+          "notes": "",
+          "date": "2026-12-19T12:14:53.000Z"
+        }
+      ]
     },
     {
       "id": "attack-of-eebfall",

@@ -8,7 +8,17 @@
 | Python game | One `.py` file, or a `.zip` with `main.py` |
 | Program | `.exe`, `.msi`, `.apk`, `.dmg`, `.AppImage` or `.deb` (only when the store's server is on) |
 
-Also a square icon and up to 6 screenshots. Try your file first with **Open a file** on the front page.
+Also a square icon and up to 12 screenshots. Try your file first with **Open a file** on the front page.
+
+## How big can it be?
+
+| Way | Web or Python game | Program |
+| --- | --- | --- |
+| Inside the store, while the server is on | 2 GB | 10 GB |
+| The form on GitHub, attached | 25 MB | not possible |
+| The form on GitHub, as a link to a zip in a GitHub Release | 500 MB | not possible |
+
+The store owner can change the first row. Uploads go in pieces: you can pause, lose the connection or close the store, then choose the same file again within 3 days to carry on.
 
 ## Rules
 

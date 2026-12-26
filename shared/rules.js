@@ -1,5 +1,5 @@
 // The rules every upload is checked against. The server, the GitHub check and the upload form all use this file.
-import { listZip, packedBytes, crc32 } from './zip.js';
+import { asSource, listZip, entryBytes, entryChunks, crc32 } from './zip.js';
 
 export const CATEGORIES = { games: 'Games', learning: 'Learning', music: 'Music and art', tools: 'Tools' };
 export const PLATFORMS = {
@@ -9,8 +9,12 @@ export const PLATFORMS = {
   mac: { name: 'Mac', files: '.dmg,.zip', hint: '.dmg or .zip' },
   linux: { name: 'Linux', files: '.AppImage,.deb,.zip', hint: '.AppImage, .deb or .zip' },
 };
-export const LIMITS = { webZip: 200e6, native: 1e9, unpacked: 600e6, files: 5000, image: 4e6, shots: 6 };
+/** The most the store takes. The owner can lower or raise webZip, native and perPerson at the review desk. Sizes are in bytes. */
+export const LIMITS = { webZip: 2e9, native: 10e9, perPerson: 30e9, keepFree: 5e9, unpacked: 6e9, files: 30000, image: 12e6, shots: 12, piece: 16e6 };
+/** What the owner may choose. A normal zip cannot pass 4 GB. */
+export const HIGHEST = { webZip: 3.9e9, native: 100e9, perPerson: 1000e9 };
 
+export const gb = (n) => (n >= 1e9 ? `${+(n / 1e9).toFixed(1)} GB` : `${Math.round(n / 1e6)} MB`);
 const MIME = {
   html: 'text/html; charset=utf-8', htm: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8',
   json: 'application/json', webmanifest: 'application/manifest+json', map: 'application/json', txt: 'text/plain; charset=utf-8', md: 'text/plain; charset=utf-8', csv: 'text/csv', xml: 'application/xml',
@@ -24,8 +28,8 @@ const JUNK = /(^|\/)(__MACOSX|\.git|node_modules)\/|(^|\/)(\.DS_Store|Thumbs\.db
 const MINERS = /coinhive|cryptonight|coinimp|webminepool|cryptoloot|minero\.cc|deepminer/i;
 
 /** Finds where the app starts (index.html, or main.py for Python) and returns the files that belong to it. */
-export function webFiles(u8) {
-  const all = listZip(u8).filter((e) => !e.dir && !JUNK.test(e.name));
+export async function webFiles(src) {
+  const all = (await listZip(src)).filter((e) => !e.dir && !JUNK.test(e.name));
   const deep = (e) => e.name.split('/').length, find = (re) => all.filter((e) => re.test(e.name)).sort((a, b) => deep(a) - deep(b) || a.name.length - b.name.length);
   const only = (re) => { const l = find(re), top = l.filter((e) => deep(e) === deep(l[0])); return top.length === 1 ? top[0] : null; };
   let start = find(/(^|\/)index\.html?$/i)[0], kind = 'web';
@@ -36,12 +40,11 @@ export function webFiles(u8) {
   return { all, root, kind, entry: start.name.slice(root.length), files: all.filter((e) => e.name.startsWith(root)).map((e) => ({ ...e, path: e.name.slice(root.length) })) };
 }
 
-/** Checks a web game. inflate(bytes, size) must return the unpacked bytes. */
-export async function checkWeb(u8, inflate) {
-  const errors = [], warnings = [], hosts = new Set();
-  const done = (extra = {}) => ({ ok: !errors.length, errors, warnings, hosts: [...hosts].sort(), ...extra });
-  if (u8.length > LIMITS.webZip) { errors.push(`The zip is larger than ${LIMITS.webZip / 1e6} MB.`); return done(); }
-  let w; try { w = webFiles(u8); } catch (e) { errors.push(e.message); return done(); }
+/** Checks a web or Python game. quick skips the checksums of big files; the server always does the full check. */
+export async function checkWeb(input, { quick = false, limits = LIMITS, step } = {}) {
+  const src = asSource(input), errors = [], warnings = [], hosts = new Set(), done = (extra = {}) => ({ ok: !errors.length, errors, warnings, hosts: [...hosts].sort(), ...extra });
+  if (src.size > limits.webZip) { errors.push(`The zip is larger than ${gb(limits.webZip)}.`); return done(); }
+  let w; try { w = await webFiles(src); } catch (e) { errors.push(e.message); return done(); }
   const { all, files, root } = w;
   for (const e of all) {
     if (e.name.startsWith('/') || /^[a-z]:/i.test(e.name) || e.name.split('/').includes('..')) errors.push(`"${e.name}" tries to leave its own folder.`);
@@ -52,16 +55,16 @@ export async function checkWeb(u8, inflate) {
     if (errors.length > 20) break;
   }
   if (root === null) errors.push('The store cannot tell which file starts the game. Name it index.html, or main.py for Python.');
-  if (all.length > LIMITS.files) errors.push(`There are more than ${LIMITS.files} files in the zip.`);
-  const unpacked = all.reduce((n, e) => n + e.size, 0);
-  if (unpacked > LIMITS.unpacked) errors.push(`The files unpack to more than ${LIMITS.unpacked / 1e6} MB.`);
+  if (all.length > LIMITS.files) errors.push(`There are more than ${LIMITS.files.toLocaleString('en')} files in the zip.`);
+  const unpacked = all.reduce((n, e) => n + e.size, 0); if (unpacked > LIMITS.unpacked) errors.push(`The files unpack to more than ${gb(LIMITS.unpacked)}.`);
+  else if (unpacked > 300e6 && unpacked > src.size * 300) errors.push('The files unpack to far more than the zip suggests, which looks like a trap.');
   if (errors.length) return done({ files: all.length, unpacked });
 
-  const seen = {};
+  const seen = {}; let read = 0;
   for (const e of files) {
-    let data; try { data = e.method ? await inflate(packedBytes(u8, e), e.size) : packedBytes(u8, e); } catch { errors.push(`"${e.path}" cannot be unpacked.`); break; }
-    if (data.length !== e.size || crc32(data) !== e.crc) { errors.push(`"${e.path}" does not match its own checksum.`); break; }
-    if (!/\.(html?|m?js|css|json|pyw?)$/i.test(e.path)) continue;
+    const words = /\.(html?|m?js|css|json|pyw?)$/i.test(e.path) && e.size <= 40e6; let data; if (quick && !words) continue;
+    try { if (words) data = await entryBytes(src, e); let crc = 0; if (words) crc = crc32(data); else for await (const c of entryChunks(src, e)) crc = crc32(c, crc); if (crc !== e.crc) { errors.push(`"${e.path}" does not match its own checksum.`); break; } } catch (err) { errors.push(err.message); break; }
+    read += e.size; step?.(read / (unpacked || 1)); if (!words) continue;
     const text = new TextDecoder().decode(data);
     if (MINERS.test(text)) errors.push(`"${e.path}" contains the name of a known crypto miner.`);
     for (const m of text.matchAll(/\b(?:https?|wss?):\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)) if (!/(^|\.)(w3\.org|example\.com|mozilla\.org)$/i.test(m[1])) hosts.add(m[1].toLowerCase());
@@ -84,7 +87,6 @@ export function checkNative(platform, filename, size, head, tail, names = []) {
   const errors = [], warnings = [];
   const ext = (filename.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase() || '';
   if (!PLATFORMS[platform]?.files.toLowerCase().split(',').includes('.' + ext)) errors.push(`${PLATFORMS[platform]?.name || platform} uploads must be ${PLATFORMS[platform]?.hint || 'a known type'}.`);
-  if (size > LIMITS.native) errors.push(`The file is larger than ${LIMITS.native / 1e6} MB.`);
   const at = (s, o = 0, b = head) => [...s].every((c, i) => b[o + i] === c.charCodeAt(0));
   const real = { exe: at('MZ'), msi: head[0] === 0xd0 && head[1] === 0xcf, zip: at('PK'), apk: at('PK') && names.includes('AndroidManifest.xml'), dmg: at('koly', 0, tail), appimage: at('ELF', 1), deb: at('!<arch>') }[ext];
   if (real === false) errors.push(`This does not look like a real .${ext} file.`);

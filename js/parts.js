@@ -1,7 +1,7 @@
-// Pieces used on several pages: the install manager, app cards and the sortable app list.
-import { state, call, pic, mem } from './api.js';
-import { h, toast, size, stars, tile, icon } from './ui.js';
-import { install } from './install.js';
+// Pieces used on several pages: the Install button, downloads, app cards and the sortable app list.
+import { state, pic, mem } from './api.js';
+import { h, size, stars, tile, icon } from './ui.js';
+import { jobs, startInstall, pause, resume, cancel } from './jobs.js';
 import { CATEGORIES } from '../shared/rules.js';
 import * as db from './db.js';
 
@@ -11,21 +11,29 @@ export const rating = (id) => { const s = state.stats[id]; return s?.ratings ? h
 export const openApp = (id) => { location.href = `player.html?id=${encodeURIComponent(id)}`; };
 export const needsUpdate = (x) => { const w = state.apps.find((a) => a.id === x.id)?.builds.web; return !!(w?.sha256 && w.sha256 !== x.key); };
 
-/* Installs keep going while people look around. Every button and the sidebar follow the same job. */
-export const jobs = new Map(); const tell = (id) => dispatchEvent(new CustomEvent('mako:job', { detail: id }));
-export async function startInstall(app) {
-  if (jobs.has(app.id)) return; const job = { app, p: 0 }; jobs.set(app.id, job); tell(app.id);
-  try { await install(app, (p) => { const was = Math.round(job.p * 100); job.p = p; if (Math.round(p * 100) !== was) tell(app.id); }); toast(`${app.name} is installed. It now opens without internet.`); if (state.server) call('POST', `api/apps/${app.id}/installed`).catch(() => {}); }
-  catch (e) { toast(e.name === 'QuotaExceededError' ? 'There is not enough space on this device.' : e.message === 'Failed to fetch' ? 'The download stopped. Check your internet and try again.' : e.message); }
-  jobs.delete(app.id); tell(app.id); dispatchEvent(new Event('mako:library'));
-}
+/** Install, Update or Open. While a download runs, it shows how far it is. */
+const WORDS = { queued: () => 'Waiting', waiting: () => 'No internet', paused: () => 'Resume', failed: () => 'Try again' };
 export function getButton(app, have, main) {
   if (app.soon) return h('span', { class: 'note' }, 'Coming soon'); if (!app.builds.web) return h('a', { class: 'btn quiet', href: `#/app/${app.id}` }, 'Downloads');
   const b = h('button', { class: `btn get ${main ? '' : 'soft'}`, type: 'button', 'data-app': app.id });
-  const paint = (x) => { const job = jobs.get(app.id), up = x && needsUpdate(x); b.classList.toggle('filling', !!job); if (job) { b.style.setProperty('--p', job.p); b.textContent = `${Math.round(job.p * 100)}%`; b.onclick = null; b.setAttribute('aria-label', `Installing ${app.name}`); return; } b.textContent = !x ? 'Install' : up ? 'Update' : 'Open'; b.setAttribute('aria-label', `${b.textContent} ${app.name}`); b.onclick = x && !up ? () => openApp(app.id) : () => startInstall(app); };
+  const paint = (x) => { const job = jobs.get(app.id), up = x && needsUpdate(x), text = job ? WORDS[job.state]?.() || `${Math.round(job.p * 100)}%` : !x ? 'Install' : up ? 'Update' : 'Open'; b.classList.toggle('filling', !!job); b.style.setProperty('--p', job?.p || 0); b.textContent = text; b.setAttribute('aria-label', job && /%|Wait|No/.test(text) ? `Installing ${app.name}` : `${text} ${app.name}`); b.onclick = job ? () => (/paused|failed|waiting/.test(job.state) ? resume(app.id) : (location.hash = '#/library')) : x && !up ? () => openApp(app.id) : () => startInstall(app); };
   let seen = false; const follow = async (e) => { if (b.isConnected) seen = true; else if (seen) return removeEventListener('mako:job', follow); if (e.detail === app.id) paint(jobs.has(app.id) ? null : await db.get('lib', app.id).catch(() => null)); };
   addEventListener('mako:job', follow); paint(have); return b;
 }
+/** The downloads that are going on, with pause and cancel. Keeps itself up to date. */
+export function downloads() {
+  const list = h('ul', { class: 'loads' }), box = h('section', { class: 'panel downloads', 'aria-label': 'Downloads' }, h('h2', {}, 'Downloads'), list), rows = new Map();
+  const left = (j) => { if (!(j.speed > 1000) || j.state !== 'downloading') return ''; const s = (j.total - j.got) / j.speed; return s < 5 ? ', almost done' : s < 90 ? `, about ${Math.ceil(s / 5) * 5} seconds left` : `, about ${Math.ceil(s / 60)} minutes left`; };
+  const say = (j) => ({ queued: 'Waiting for its turn', waiting: 'Waiting for the internet', paused: `Paused at ${size(j.got)} of ${size(j.total)}`, unpacking: 'Unpacking', failed: j.error, downloading: `${size(j.got)} of ${size(j.total)}${j.speed > 1000 ? `, ${size(j.speed)} a second` : ''}${left(j)}` })[j.state];
+  const paint = () => {
+    for (const [id, r] of rows) if (!jobs.has(id)) { r.el.remove(); rows.delete(id); }
+    for (const [id, j] of jobs) { let r = rows.get(id); if (!r) { const bar = h('span', {}), note = h('p', { class: 'note' }), act = h('button', { type: 'button', class: 'btn quiet slim', onclick: () => (/downloading|queued/.test(jobs.get(id)?.state) ? pause(id) : resume(id)) }); r = { bar, note, act, el: h('li', {}, tile(j.app, iconOf(j.app)), h('div', { class: 'words' }, h('h3', {}, j.app.name), h('div', { class: 'bar' }, bar), note), h('div', { class: 'acts' }, act, h('button', { type: 'button', class: 'link', 'aria-label': `Cancel ${j.app.name}`, onclick: () => cancel(id) }, 'Cancel'))) }; rows.set(id, r); list.append(r.el); }
+      r.bar.style.width = `${j.p * 100}%`; r.note.textContent = say(j); r.act.textContent = { downloading: 'Pause', queued: 'Pause', failed: 'Try again' }[j.state] || 'Resume'; r.act.hidden = j.state === 'unpacking'; } box.hidden = !jobs.size; };
+  let seen = false; const follow = () => { if (box.isConnected) seen = true; else if (seen) return removeEventListener('mako:job', follow); paint(); }; addEventListener('mako:job', follow); paint(); return box;
+}
+/* Pinned apps stay in the side menu. */
+export const pins = () => { try { return (JSON.parse(mem.get('mako.pins')) || []).filter((id) => state.apps.some((a) => a.id === id)); } catch { return []; } };
+export const togglePin = (id) => { const l = pins(), on = !l.includes(id); mem.set('mako.pins', JSON.stringify(on ? [...l, id].slice(-8) : l.filter((x) => x !== id))); dispatchEvent(new Event('mako:pins')); return on; };
 export const library = async () => new Map((await db.all('lib').catch(() => [])).map((x) => [x.id, x]));
 
 const card = (a, have) => h('article', { class: 'card' }, h('a', { class: 'shot', href: `#/app/${a.id}`, tabindex: '-1', 'aria-hidden': 'true' }, a.shots?.[0] ? h('img', { src: pic(a, a.shots[0]), alt: '', loading: 'lazy' }) : tile(a, iconOf(a), 'big')),

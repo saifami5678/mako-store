@@ -9,7 +9,7 @@ jobs:
   check:
     if: github.event_name == 'issues' && startsWith(github.event.issue.title, '[App]')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     permissions: { contents: read, issues: write }
     steps:
       - uses: actions/checkout@v4
@@ -20,7 +20,7 @@ jobs:
   publish:
     if: github.event_name == 'issue_comment' && startsWith(github.event.issue.title, '[App]') && startsWith(github.event.comment.body, '/approve') && github.event.comment.author_association == 'OWNER'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     permissions: { contents: write, issues: write, pages: write }
     steps:
       - uses: actions/checkout@v4

@@ -27,7 +27,19 @@ Open **Account**, then **Open the review desk**.
 - **Approve**, or **Send back** with a note about what to change.
 - **Copy to the GitHub folder** puts approved apps into `catalog`. Push the folder with GitHub Desktop and they stay in the store even while the server is off.
 
+## Upload limits
+
+At the review desk, under **Upload limits**, you choose how big one game, one program and everything from one account may be. The start values are 2 GB, 10 GB and 30 GB. A web game can go up to 3.9 GB, because a normal zip cannot be bigger.
+
+The server always leaves 5 GB of your disk free and refuses uploads that do not fit.
+
+## Saves across devices
+
+When people sign in, progress in uploaded games is kept in their account on your server. If two devices changed the same save, the store asks which one to keep. Your own apps keep their progress on each device, because they run as normal pages.
+
 ## Good to know
+
+- **GitHub shelf:** games up to 500 MB are copied, cut into parts because GitHub refuses files over 100 MB. The whole shelf stays under 900 MB.
 
 - **Backup:** copy `server/data`. It is never sent to GitHub.
 - **Forgotten password:** stop the server and run `node server/server.mjs reset-password NAME`.

@@ -34,6 +34,14 @@ Press **Open a file**, or drop a file anywhere on the store.
 
 It stays on that device. To share it, open **Library** and press **Publish it**.
 
+## What it can do
+
+- **Downloads** pause, resume and survive a lost connection or a closed window.
+- **Saves** in uploaded games follow you to your other devices when you sign in. Under **Account** you can also back them up to a file.
+- **Updates** show what is new, and can install by themselves.
+- **Makers** get their own page, a chart of installs, and can reply to reviews.
+- **Pin** the apps you use most to the side menu.
+
 ## Two ways to run the store
 
 - **On GitHub, always on.** This page, the approved apps and the upload form. Nothing to look after.
@@ -54,10 +62,10 @@ It stays on that device. To share it, open **Library** and press **Publish it**.
 | Take an app down | Delete it from `catalog/catalog.json` and push |
 | Change the name or address | `store.config.json` |
 
-GitHub allows 100 MB per file, 1 GB for the whole website and about 100 GB of downloads a month.
+Games can be up to 2 GB and programs up to 10 GB on your own server, and you can change both. On GitHub a game can be up to 500 MB. GitHub allows 1 GB for the whole website and about 100 GB of downloads a month.
 
 ## Tests
 
-`npm test` checks the server and the upload rules. `tests/browser.mjs` drives the real store in Chrome.
+`npm test` checks the server and the upload rules. `tests/browser.mjs` drives the real store in Chrome, and `tests/bigfiles.mjs` does the same with big files and cut connections.
 
 Font: Zen Kaku Gothic New (SIL Open Font License). Python: [Pyodide](https://pyodide.org) (Mozilla Public License 2.0).

@@ -1,5 +1,5 @@
 [
-  { "id": "sbs-cycle", "folder": "SBS-Cycle-SG-Game", "take": ["index.html", "manifest.webmanifest", "version.json", "icons"], "name": "SBS Cycle!", "version": "2026.12.26",
+  { "id": "sbs-cycle", "folder": "SBS-Cycle-SG-Game", "take": ["index.html", "manifest.webmanifest", "version.json", "icons"], "name": "SBS Cycle!", "version": "2026.12.26b", "notes": "The newest version from GitHub, from the afternoon of 26 December.",
     "tagline": "A board game across Singapore", "category": "games", "internet": true,
     "about": "Race between real MRT stations and bus stops, buy the shops along the way and reach the goal first.\n\nSpin the roulette for the first destination, roll the dice and find a route. Bus, MRT and Cab cards take you further than the bicycle. Vanda, your bus captain, shows new players around and announces the special days of Singapore.\n\nPlay alone against the computer, together on one device, or online with friends. No ads and no sign-up. Only online play needs the internet.",
     "icon": "icons/icon-512.png", "shots": ["shots/menu.jpg", "shots/play.jpg", "shots/routes.jpg", "shots/season.jpg", "shots/phone1.jpg"], "links": [{ "label": "Play in the browser", "url": "https://saifami5678.github.io/SBS-Cycle-SG-Game/" }] },

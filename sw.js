@@ -2,7 +2,7 @@
 // Everything is kept in IndexedDB, because other sites on the same github.io address may clear the normal cache.
 const SHELL = ['./', 'index.html', 'player.html', 'store.config.json', 'manifest.webmanifest', 'css/store.css', 'catalog/catalog.json', 'icons/icon-192.png',
   'fonts/kaku-400.woff2', 'fonts/kaku-500.woff2', 'fonts/kaku-700.woff2', 'shared/rules.js', 'shared/zip.js',
-  'js/py/run.html', 'js/py/_mako.py', 'js/py/turtle.py', ...['app', 'api', 'box', 'db', 'install', 'open', 'pages', 'palette', 'parts', 'player', 'publish', 'python', 'theme', 'ui', 'py/run'].map((f) => `js/${f}.js`)];
+  'js/py/run.html', 'js/py/_mako.py', 'js/py/turtle.py', ...['app', 'api', 'box', 'db', 'disk', 'install', 'jobs', 'open', 'pages', 'palette', 'parts', 'player', 'publish', 'python', 'saves', 'stats', 'theme', 'ui', 'upload', 'py/run'].map((f) => `js/${f}.js`)];
 const BASE = new URL('./', location).pathname;
 let dbp;
 const db = () => (dbp ||= new Promise((ok, no) => {
@@ -39,9 +39,10 @@ async function play(rest, req) {
   const app = await get('lib', id); if (!app || !app.trusted) return new Response('This app is not installed.', { status: 404 });
   if (!path || path.endsWith('/')) path += path ? 'index.html' : app.entry;
   const f = await get('files', `${id}\n${app.key}\n${path}`); if (!f) return new Response('Not found', { status: 404 });
-  const headers = { 'Content-Type': f.type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
-  if (f.type.startsWith('text/html')) { const t = new TextDecoder().decode(f.buf), tag = '<script src="' + BASE + 'play/' + id + '/__store.js"></script>'; return new Response(/<head[^>]*>/i.test(t) ? t.replace(/<head[^>]*>/i, (m) => m + tag) : tag + t, { headers }); }
+  if (f.disk) { let d = await (await navigator.storage.getDirectory()).getDirectoryHandle('mako-store'); const p = f.disk.split('/'), n = p.pop(); for (const x of p) d = await d.getDirectoryHandle(x); f.blob = await (await d.getFileHandle(n)).getFile(); }
+  const all = f.blob || f.buf, total = f.blob ? f.blob.size : f.buf.byteLength, headers = { 'Content-Type': f.type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
+  if (f.type.startsWith('text/html')) { const t = new TextDecoder().decode(f.buf || await f.blob.arrayBuffer()), tag = '<script src="' + BASE + 'play/' + id + '/__store.js"></script>'; return new Response(/<head[^>]*>/i.test(t) ? t.replace(/<head[^>]*>/i, (m) => m + tag) : tag + t, { headers }); }
   const r = /^bytes=(\d+)-(\d*)$/.exec(req.headers.get('range') || '');
-  if (r) { const a = +r[1], b = Math.min(r[2] ? +r[2] : Infinity, f.buf.byteLength - 1); return new Response(f.buf.slice(a, b + 1), { status: 206, headers: { ...headers, 'Content-Range': `bytes ${a}-${b}/${f.buf.byteLength}` } }); }
-  return new Response(f.buf, { headers });
+  if (r) { const a = +r[1], b = Math.min(r[2] ? +r[2] : Infinity, total - 1); return new Response(all.slice(a, b + 1), { status: 206, headers: { ...headers, 'Content-Range': `bytes ${a}-${b}/${total}` } }); }
+  return new Response(all, { headers });
 }

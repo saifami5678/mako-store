@@ -6,9 +6,10 @@ const TYPE = (p) => (p.endsWith('.wasm') ? 'application/wasm' : /\.m?js$/.test(p
 const text = (b) => new TextDecoder().decode(b);
 
 async function fetchFile(url, step) {
-  let r; try { r = await fetch(url); } catch { throw new Error('Python could not be downloaded. Connect to the internet once, then it works offline.'); }
+  const ctl = new AbortController(); let dog; const alive = () => { clearTimeout(dog); dog = setTimeout(() => ctl.abort(), 25e3); }; alive();
+  let r; try { r = await fetch(url, { signal: ctl.signal }); } catch { throw new Error('Python could not be downloaded. Connect to the internet once, then it works offline.'); }
   if (!r.ok) throw new Error('Part of Python could not be downloaded. Try again.');
-  const parts = []; let n = 0; for (const rd = r.body.getReader(); ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); step?.(n += value.length); } return new Blob(parts).arrayBuffer();
+  const parts = []; let n = 0; try { for (const rd = r.body.getReader(); ;) { const { done, value } = await rd.read(); if (done) break; alive(); parts.push(value); step?.(n += value.length); } } catch { throw new Error('The download of Python stopped. Check the internet and try again.'); } finally { clearTimeout(dog); } return new Blob(parts).arrayBuffer();
 }
 /** The libraries a set of .py files imports, with everything those libraries need. */
 export function librariesFor(sources, lock) {

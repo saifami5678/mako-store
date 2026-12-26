@@ -25,8 +25,11 @@ body:
     attributes: { label: Version, value: "1.0" }
     validations: { required: true }
   - type: textarea
+    id: notes
+    attributes: { label: What is new, description: "Only for an update. What did you change?" }
+  - type: textarea
     id: zip
-    attributes: { label: Game file, description: "Drag in one zip with index.html inside. The limit on GitHub is 25 MB." }
+    attributes: { label: Game file, description: "Drag in one zip with index.html or main.py inside, up to 25 MB. Is it bigger? Put it in a Release in your own GitHub repository and paste the link to the zip here, up to 500 MB." }
     validations: { required: true }
   - type: textarea
     id: icon

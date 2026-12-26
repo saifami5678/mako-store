@@ -1,7 +1,7 @@
 // Quick search: Ctrl K (or / ) from anywhere. Finds apps, pages and actions, all from the keyboard.
 import { state } from './api.js';
 import { h, tile, icon, toast } from './ui.js';
-import { iconOf, ready, library, openApp, startInstall } from './parts.js';
+import { iconOf, ready, library, openApp } from './parts.js';
 import { pickFile } from './open.js';
 import { CATEGORIES } from '../shared/rules.js';
 
