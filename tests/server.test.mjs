@@ -4,13 +4,14 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, exist
 import { createHash, randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { deflateRawSync } from 'node:zlib';
 import { startServer } from '../server/server.mjs';
 import { makeZip, listZip } from '../shared/zip.js';
 import { LIMITS, checkWeb } from '../shared/rules.js';
 import { putPackage, tidyShelf } from '../server/shelf.mjs';
 
-process.env.MAKO_SCANNER = '/bin/true';
+process.env.MAKO_SCANNER = fileURLToPath(new URL('fixtures/scan-clean.mjs', import.meta.url));
 const enc = (s) => new TextEncoder().encode(s), pack = (o) => makeZip(Object.entries(o).map(([name, d]) => ({ name, data: typeof d === 'string' ? enc(d) : d })), (d) => new Uint8Array(deflateRawSync(d)));
 const put = async (app, platform, version, filename, data, token, extra = {}) => {
   const up = await call('POST', `/api/apps/${app}/uploads`, { platform, version, filename, size: data.length, ...extra }, token); if (up.status !== 200) return up;
@@ -105,7 +106,7 @@ test('programs must be what their name says, and a failed virus scan blocks them
   assert.match((await put('tool-one', 'windows', '1', 'a.exe', enc('not a program'), other)).error, /real \.exe/);
   assert.match((await put('tool-one', 'android', '1', 'a.exe', enc('MZ'), other)).error, /Android/);
   assert.equal((await put('tool-one', 'windows', '1', 'a.exe', enc('MZ program'), other)).state, 'done');
-  process.env.MAKO_SCANNER = '/bin/false'; const r = await put('tool-one', 'windows', '2', 'a.exe', enc('MZ program 2'), other); process.env.MAKO_SCANNER = '/bin/true';
+  process.env.MAKO_SCANNER = fileURLToPath(new URL('fixtures/scan-bad.mjs', import.meta.url)); const r = await put('tool-one', 'windows', '2', 'a.exe', enc('MZ program 2'), other); process.env.MAKO_SCANNER = fileURLToPath(new URL('fixtures/scan-clean.mjs', import.meta.url));
   assert.equal(r.state, 'failed'); assert.match(r.error, /dangerous/);
 });
 test('a big upload can stop half way and carry on, and damaged pieces are sent again', async () => {

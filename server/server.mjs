@@ -49,9 +49,12 @@ export async function startServer({ port = 8080, dataDir = join(ROOT, 'server', 
   };
 
   /* ---------- reading requests ---------- */
+  const body = (req) => req.iterator({ destroyOnReturn: false });   // stopping half way must not cut the line, or the answer never arrives
+  /** Lets the rest of a refused upload pass by, so that the browser hears the reason. Windows drops the answer otherwise. */
+  const drain = (req) => new Promise((ok) => { if (req.complete || req.destroyed) return ok(); let n = 0; const t = setTimeout(ok, 15e3), end = () => { clearTimeout(t); ok(); }; req.on('data', (c) => { if ((n += c.length) > 40e6) end(); }); for (const e of ['end', 'close', 'error']) req.once(e, end); req.resume(); });
   const readJson = async (req, max = 64e3) => {
     let n = 0; const parts = [];
-    for await (const c of req) { if ((n += c.length) > max) throw new Stop(413, 'That is too long.'); parts.push(c); }
+    for await (const c of body(req)) { if ((n += c.length) > max) throw new Stop(413, 'That is too long.'); parts.push(c); }
     try { const v = JSON.parse(Buffer.concat(parts).toString() || '{}'); if (v && typeof v === 'object') return v; } catch { /* below */ }
     throw new Stop(400, 'The request could not be read.');
   };
@@ -59,7 +62,7 @@ export async function startServer({ port = 8080, dataDir = join(ROOT, 'server', 
     const path = file('tmp', randomBytes(12).toString('hex')), h = createHash('sha256'), out = createWriteStream(path); let size = 0;
     try {
       if (Number(req.headers['content-length'] || 0) > max) throw new Stop(413, `The file is too large. The limit is ${gb(max)}.`);
-      for await (const c of req) { if ((size += c.length) > max) throw new Stop(413, `The file is too large. The limit is ${gb(max)}.`); h.update(c); if (!out.write(c)) await new Promise((ok) => out.once('drain', ok)); }
+      for await (const c of body(req)) { if ((size += c.length) > max) throw new Stop(413, `The file is too large. The limit is ${gb(max)}.`); h.update(c); if (!out.write(c)) await new Promise((ok) => out.once('drain', ok)); }
       await new Promise((ok, no) => out.end((e) => (e ? no(e) : ok())));
       if (!size) throw new Stop(400, 'The file is empty.');
       return { path, size, sha256: h.digest('hex') };
@@ -229,7 +232,7 @@ export async function startServer({ port = 8080, dataDir = join(ROOT, 'server', 
     ['PUT', /^\/api\/uploads\/([0-9a-f]{24})\/(\d+)$/, async ({ req, id, me, m, url }) => {
       const u = upload(id, me), n = Number(m[2]), from = n * LIMITS.piece, length = Math.min(LIMITS.piece, u.size - from); if (length <= 0) throw new Stop(400, 'That piece does not belong to this file.'); if (checking.has(id)) throw new Stop(409, 'This file is already being checked.');
       const want = url.searchParams.get('sha'), h = createHash('sha256'), f = await open(part(id), 'r+'); let at = 0;
-      try { for await (const c of req) { if (at + c.length > length) throw new Stop(413, 'That piece is too long.'); h.update(c); let w = 0; while (w < c.length) w += (await f.write(c, w, c.length - w, from + at + w)).bytesWritten; at += c.length; } } finally { await f.close(); }
+      try { for await (const c of body(req)) { if (at + c.length > length) throw new Stop(413, 'That piece is too long.'); h.update(c); let w = 0; while (w < c.length) w += (await f.write(c, w, c.length - w, from + at + w)).bytesWritten; at += c.length; } } finally { await f.close(); }
       const hash = h.digest('hex'); if (at !== length || (want && want !== hash)) throw new Stop(422, 'A piece arrived damaged.');
       db.run('INSERT OR REPLACE INTO pieces VALUES (?,?,?)', id, n, hash); db.run('UPDATE uploads SET updated = ? WHERE id = ?', now(), id); return {};
     }],
@@ -348,7 +351,7 @@ export async function startServer({ port = 8080, dataDir = join(ROOT, 'server', 
     } catch (e) {
       const known = e instanceof Stop; if (!known) console.error(new Date().toISOString(), req.method, path, e);
       if (res.headersSent) return res.destroy();
-      if (!req.complete) res.setHeader('Connection', 'close');
+      if (!req.complete) { await drain(req); if (!req.complete) res.setHeader('Connection', 'close'); }
       res.writeHead(known ? e.code : 500, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: known ? e.message : 'The server had a problem. Try again.', ...(e.extra || {}) }));
       if (!req.complete) req.resume();
     }

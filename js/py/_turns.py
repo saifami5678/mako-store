@@ -252,7 +252,7 @@ def prepare(root, main, builtins, prompt):
             if code.co_flags & CORO: module.__dict__[PENDING] = r
     hook = importlib.machinery.FileFinder.path_hook((Loader, ['.py']))
     def only_game(path):
-        if not (path + '/').startswith(root + '/'): raise ImportError
+        if not (path + os.sep).startswith(root + os.sep): raise ImportError
         return hook(path)
     sys.path_hooks.insert(0, only_game); sys.path_importer_cache.clear(); sys.dont_write_bytecode = True
     return prog.compile('__main__', main) if '__main__' in prog.mods else None
