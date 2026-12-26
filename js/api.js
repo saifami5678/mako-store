@@ -1,0 +1,53 @@
+// Two places hold apps: the shelf on GitHub (always there) and the personal server (there when it is switched on).
+const HOME = new URL('./', document.baseURI).href;
+export const state = { config: {}, server: null, needsOwner: false, limits: null, me: null, apps: [], stats: {}, ready: null };
+const mem = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* private window */ } } };
+export { mem };
+const tokenKey = () => `mako.token:${state.server}`;
+export const authHeaders = () => { const t = state.server && mem.get(tokenKey()); return t ? { Authorization: `Bearer ${t}` } : {}; };
+export const file = (p) => new URL(p, state.server).href;
+
+export async function call(method, path, body) {
+  if (!state.server) throw new Error('The server is off right now.');
+  let r; try { r = await fetch(new URL(path, state.server), { method, headers: { ...authHeaders(), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }); } catch { state.server = null; state.me = null; throw new Error('The server did not answer. Check that it is switched on.'); }
+  const j = await r.json().catch(() => ({})); if (r.status === 401 && state.me) { state.me = null; mem.set(tokenKey(), null); }
+  if (!r.ok) throw Object.assign(new Error(j.error || 'The server had a problem. Try again.'), { report: j.report }); return j;
+}
+/** Sends a file and reports how far it is. */
+export const send = (method, path, blob, step) => new Promise((ok, no) => {
+  const x = new XMLHttpRequest(); x.open(method, new URL(path, state.server)); for (const [k, v] of Object.entries(authHeaders())) x.setRequestHeader(k, v);
+  x.upload.onprogress = (e) => { if (e.lengthComputable) step?.(e.loaded / e.total); };
+  x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch { /* handled below */ } if (x.status < 300) ok(j); else no(Object.assign(new Error(j.error || 'The upload did not finish. Try again.'), { report: j.report })); };
+  x.onerror = () => no(new Error('The upload was cut off. Check the connection and try again.')); x.send(blob);
+});
+export async function signIn(kind, body) { const r = await call('POST', `api/${kind}`, body); mem.set(tokenKey(), r.token); state.me = r.me; }
+export async function signOut() { await call('POST', 'api/signout').catch(() => {}); mem.set(tokenKey(), null); state.me = null; }
+export const newToken = (t) => mem.set(tokenKey(), t);
+
+async function reach(url) {
+  try { const r = await fetch(new URL('api/health', url), { signal: AbortSignal.timeout(6000), cache: 'no-store' }); const j = r.ok && await r.json(); return j?.store === 'mako' ? j : null; } catch { return null; }
+}
+export const tidyServer = (s) => { try { const u = new URL(/^https?:\/\//.test(s) ? s : 'https://' + s); if (!/^https?:$/.test(u.protocol)) return null; return u.origin + '/'; } catch { return null; } };
+export async function connect(url) { const j = await reach(url); if (!j) return false; state.server = url; state.needsOwner = j.needsOwner; state.limits = j.limits; state.me = (await call('GET', 'api/me').catch(() => ({}))).me || null; return true; }
+
+export async function load() {
+  const json = (p) => fetch(new URL(p, HOME)).then((r) => r.json());
+  const [config, shelf] = await Promise.all([json('store.config.json').catch(() => ({})), json('catalog/catalog.json').catch(() => ({ apps: [] }))]);
+  state.config = config;
+  // Only apps on the store's own shelf can be marked as the owner's. A connected server can never give itself that.
+  const fromShelf = shelf.apps.map((a) => ({ ...a, base: HOME, builds: a.builds || {} })); state.apps = fromShelf;
+  const own = /\.github\.io$/.test(location.hostname) ? null : HOME;
+  for (const url of [...new Set([mem.get('mako.server'), own, config.server].filter(Boolean))]) if (await connect(url)) break;
+  if (state.server) try {
+    const live = await call('GET', 'api/catalog'); state.stats = live.stats; const ids = new Set(live.apps.map((a) => a.id)), gone = new Set(state.server === HOME ? live.removed : []);
+    state.apps = [...live.apps.map(({ trusted, ...a }) => ({ ...a, base: state.server, live: true })), ...fromShelf.filter((a) => !ids.has(a.id) && !gone.has(a.id))];
+  } catch { state.server = null; }
+  return state;
+}
+export const reload = () => (state.ready = load());
+export const findApp = (id) => state.apps.find((a) => a.id === id);
+export const pic = (a, p) => p && new URL(p, a.base).href;
+const pics = new Map();
+/** Pictures that are not public yet need the sign-in, so they are fetched first. */
+export async function privatePic(p) { if (!p) return null; if (!pics.has(p)) pics.set(p, fetch(file(p), { headers: authHeaders() }).then((r) => (r.ok ? r.blob() : null)).then((b) => b && URL.createObjectURL(b)).catch(() => null)); return pics.get(p); }
+export const formLink = (t = 'submit-app.yml') => `https://github.com/${state.config.repo}/issues/new?template=${t}`;

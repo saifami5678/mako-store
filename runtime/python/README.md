@@ -1,0 +1,1 @@
+Python for the browser: [Pyodide](https://pyodide.org) 314.0.8 (Mozilla Public License 2.0), with the pygame-ce, NumPy and Pillow packages from the same release. Pyodide's source is at https://github.com/pyodide/pyodide. The files are unchanged. `pyodide-lock.json` holds the checksum of every package.

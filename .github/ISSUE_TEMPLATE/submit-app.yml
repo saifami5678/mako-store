@@ -1,0 +1,44 @@
+name: Upload a game or app
+description: Send in something you made. A robot checks it, then the store owner looks at it.
+title: "[App] "
+body:
+  - type: markdown
+    attributes: { value: "Everything you send here is public. Use a nickname, and leave out your full name, school and address." }
+  - type: input
+    id: name
+    attributes: { label: Name, description: Up to 40 letters }
+    validations: { required: true }
+  - type: input
+    id: tagline
+    attributes: { label: One line about it, description: Up to 90 letters }
+    validations: { required: true }
+  - type: textarea
+    id: about
+    attributes: { label: Description, description: "What do you do in it? How do you play?" }
+    validations: { required: true }
+  - type: dropdown
+    id: category
+    attributes: { label: Category, options: [Games, Learning, Music and art, Tools] }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Version, value: "1.0" }
+    validations: { required: true }
+  - type: textarea
+    id: zip
+    attributes: { label: Game file, description: "Drag in one zip with index.html inside. The limit on GitHub is 25 MB." }
+    validations: { required: true }
+  - type: textarea
+    id: icon
+    attributes: { label: Icon, description: "Drag in one square PNG, JPG or WebP picture." }
+    validations: { required: true }
+  - type: textarea
+    id: shots
+    attributes: { label: Screenshots, description: Drag in up to 6 pictures. }
+  - type: checkboxes
+    id: more
+    attributes:
+      label: Please confirm
+      options:
+        - { label: "I made this, or I am allowed to share everything in it", required: true }
+        - { label: It needs the internet }

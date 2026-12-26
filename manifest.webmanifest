@@ -1,0 +1,11 @@
+{
+  "name": "Mako Store", "short_name": "Mako Store", "id": "./", "start_url": "./", "scope": "./", "display": "standalone",
+  "description": "Free games and apps that keep working without internet.", "lang": "en", "categories": ["games", "entertainment", "education"],
+  "background_color": "#d9eef6", "theme_color": "#d9eef6",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [{ "name": "My library", "url": "./#/library" }, { "name": "Publish an app", "url": "./#/publish" }]
+}

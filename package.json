@@ -1,0 +1,13 @@
+{
+  "name": "mako-store",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A free store for games and apps, with its own server.",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node server/server.mjs --open",
+    "online": "node server/online.mjs",
+    "test": "node --test tests/*.test.mjs"
+  }
+}

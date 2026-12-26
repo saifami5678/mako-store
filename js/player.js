@@ -1,0 +1,48 @@
+// Opens an installed app. The owner's own apps get a normal page. Everyone else's run in the sealed box (js/box.js).
+import * as db from './db.js';
+import { h, ask } from './ui.js';
+import { pythonFiles } from './python.js';
+
+const id = new URLSearchParams(location.search).get('id') || '', stage = document.getElementById('stage');
+const say = (...x) => stage.replaceChildren(h('div', { class: 'pwait' }, ...x));
+const attr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+const app = await db.get('lib', id).catch(() => null);
+
+export function rules(internet) {
+  const net = internet ? ' https: wss:' : '';
+  return `default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: data:${net}; style-src 'unsafe-inline' blob: data:${net}; img-src blob: data:${net}; media-src blob: data:${net}; font-src blob: data:${net}; connect-src blob: data:${net}; worker-src blob: data:; child-src blob: data:; form-action 'none'`;
+}
+if (!app) say(h('p', {}, 'This app is not installed on this device.'), h('a', { class: 'btn', href: './' }, 'Find it in the store'));
+else {
+  document.title = app.name; document.getElementById('title').textContent = app.name;
+  db.put('lib', id, { ...app, opened: Date.now() });
+  if (app.trial) document.querySelector('.pback').href = './#/' + (new URLSearchParams(location.search).get('from') || 'publish');
+  const frame = h('iframe', { title: app.name, allow: `fullscreen; autoplay; gamepad; accelerometer; gyroscope${app.trusted ? '; camera; microphone; clipboard-write; screen-wake-lock' : ''}` });
+  if (app.trusted) {
+    const sw = navigator.serviceWorker; if (!sw) say(h('p', {}, 'This app needs a secure https address.'));
+    else {
+      await sw.register('sw.js'); await sw.ready; if (!sw.controller) await Promise.race([new Promise((ok) => sw.addEventListener('controllerchange', ok, { once: true })), new Promise((ok) => setTimeout(ok, 4000))]);
+      frame.src = `play/${encodeURIComponent(id)}/`; stage.replaceChildren(frame);
+    }
+  } else {
+    const code = await (await fetch('js/box.js')).text(); let entry = app.kind === 'python' ? '__py/run.html' : app.entry;
+    const doc = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${attr(rules(app.internet))}"><script>${code.replace(/<\/script/gi, '<\\/script')}</script>`;
+    frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-pointer-lock allow-modals allow-orientation-lock'); frame.srcdoc = doc;
+    let saving = Promise.resolve(); const problems = [];
+    addEventListener('message', async (e) => {
+      if (e.source !== frame.contentWindow || !e.data || typeof e.data !== 'object') return; const d = e.data;
+      if (d.mako === 'ready') {
+        await saving; let files = await db.all('files', db.under(`${id}\n${app.key}\n`)); if (app.kind === 'python') try { files = [...files, ...await pythonFiles(app, files)]; } catch (err) { say(h('p', {}, err.message)); return; }
+        const saves = await db.get('saves', id);
+        frame.contentWindow.postMessage({ mako: 'files', files, entry, saves: saves || {}, internet: !!app.internet }, '*', files.map((f) => f.buf));
+      } else if (d.mako === 'started') frame.focus();
+      else if (d.mako === 'save' && d.data && typeof d.data === 'object') {
+        const clean = {}; let n = 0; for (const [k, v] of Object.entries(d.data)) { if (typeof v !== 'string' || (n += k.length + v.length) > 5.1e6) return; clean[k] = v; } saving = db.put('saves', id, clean).catch(() => {});
+      } else if (d.mako === 'page' && typeof d.path === 'string') { entry = d.path; frame.srcdoc = doc + ' '; }
+      else if (d.mako === 'link' && !document.querySelector('dialog[open]')) { let u; try { u = new URL(d.url); } catch { return; } if (!/^https?:$/.test(u.protocol) || u.hostname === 'app.invalid') return; if (await ask(`Leave ${app.name}?`, `It wants to open ${u.hostname} in your browser.`, 'Open the website')) window.open(u.href, '_blank', 'noopener,noreferrer'); }
+      else if (d.mako === 'error' && (app.trial || app.mine) && problems.length < 20) { problems.push(String(d.text).slice(0, 200)); let p = document.getElementById('problems'); if (!p) document.body.append(p = h('details', { id: 'problems' }, h('summary', {}), h('ul', {}))); p.firstChild.textContent = `${problems.length} problem${problems.length > 1 ? 's' : ''} found`; p.lastChild.append(h('li', {}, problems.at(-1))); }
+    });
+    stage.replaceChildren(frame);
+  }
+  const full = document.getElementById('full'); if (!document.documentElement.requestFullscreen) full.remove(); else full.onclick = () => stage.requestFullscreen().catch(() => {});
+}

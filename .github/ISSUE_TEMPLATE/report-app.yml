@@ -1,0 +1,15 @@
+name: Report an app
+description: Tell the store owner about something copied, harmful or broken.
+title: "[Report] "
+body:
+  - type: input
+    id: app
+    attributes: { label: "Which app?" }
+    validations: { required: true }
+  - type: dropdown
+    id: why
+    attributes: { label: "What is wrong?", options: [It uses work that belongs to someone else, It is harmful or not suitable, It does not work, Something else] }
+    validations: { required: true }
+  - type: textarea
+    id: text
+    attributes: { label: Tell us more, description: "If it is your work, add a link that shows it is yours." }

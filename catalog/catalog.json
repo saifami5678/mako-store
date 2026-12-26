@@ -1,0 +1,105 @@
+{
+  "apps": [
+    {
+      "id": "sbs-cycle",
+      "name": "SBS Cycle!",
+      "tagline": "A board game across Singapore",
+      "category": "games",
+      "internet": true,
+      "about": "Race between real MRT stations and bus stops, buy the shops along the way and reach the goal first.\n\nSpin the roulette for the first destination, roll the dice and find a route. Bus, MRT and Cab cards take you further than the bicycle. Vanda, your bus captain, shows new players around and announces the special days of Singapore.\n\nPlay alone against the computer, together on one device, or online with friends. No ads and no sign-up. Only online play needs the internet.",
+      "links": [
+        {
+          "label": "Play in the browser",
+          "url": "https://saifami5678.github.io/SBS-Cycle-SG-Game/"
+        }
+      ],
+      "developer": "saifami5678",
+      "trusted": true,
+      "updated": "2026-12-26T03:39:51.000Z",
+      "icon": "catalog/images/sbs-cycle-751bc8b794.png",
+      "shots": [
+        "catalog/images/sbs-cycle-58598baaf7.jpg",
+        "catalog/images/sbs-cycle-6c798d0a9c.jpg",
+        "catalog/images/sbs-cycle-4a05d6e4d0.jpg",
+        "catalog/images/sbs-cycle-f1d9597094.jpg",
+        "catalog/images/sbs-cycle-723563e4d1.jpg"
+      ],
+      "builds": {
+        "web": {
+          "version": "2026.12.26",
+          "size": 1652486,
+          "sha256": "9e89e4a0a58367266cd05f097de72ab8df7a955bcbaa7c6a4fb1fd249f20a9b4",
+          "file": "catalog/packages/sbs-cycle-web-9e89e4a0a5.zip"
+        }
+      }
+    },
+    {
+      "id": "study-buddy",
+      "name": "Study Buddy",
+      "tagline": "Lessons, practice and a tutor built from scratch",
+      "category": "learning",
+      "internet": false,
+      "about": "A free tuition app with lessons, practice questions, mock tests and an AI tutor built from scratch.\n\nIt covers PSLE, O-Level, A-Level, the IB Diploma, the Gaokao and Japan's Common Test. Your work stays on your own device.",
+      "links": [
+        {
+          "label": "Open in the browser",
+          "url": "https://saifami5678.github.io/study-buddy/"
+        }
+      ],
+      "developer": "saifami5678",
+      "trusted": true,
+      "updated": "2026-12-22T03:20:30.000Z",
+      "icon": "catalog/images/study-buddy-ecc94267da.png",
+      "shots": [
+        "catalog/images/study-buddy-67a047e890.png",
+        "catalog/images/study-buddy-ee7b068822.png"
+      ],
+      "builds": {
+        "web": {
+          "version": "2026.12.22",
+          "size": 15207474,
+          "sha256": "61897d5e80a875dd6f9564bac00e005729867152d00fb4221c8d2c270bbe282f",
+          "file": "catalog/packages/study-buddy-web-61897d5e80.zip"
+        }
+      }
+    },
+    {
+      "id": "mako-music",
+      "name": "Mako Music",
+      "tagline": "Composes and performs orchestral pieces for you",
+      "category": "music",
+      "internet": false,
+      "about": "A music studio that writes and performs original orchestral pieces in the spirit of hand-painted animated films.\n\nPick one of nine scenes and it composes a theme, builds it up and brings it home. Choose the length, key, tempo and soloist, or tap in your own tune and let a piece grow from it. Save the result as WAV, OGG or MIDI.\n\nInstruments: Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0) and VSCO 2 Community Edition by Versilian Studios (CC0), trimmed and compressed.",
+      "developer": "saifami5678",
+      "trusted": true,
+      "updated": "2026-12-19T12:14:53.000Z",
+      "icon": "catalog/images/mako-music-306964787b.png",
+      "shots": [
+        "catalog/images/mako-music-af44482826.jpg",
+        "catalog/images/mako-music-497b0c3e8c.jpg"
+      ],
+      "builds": {
+        "web": {
+          "version": "2026.12.19",
+          "size": 17610922,
+          "sha256": "3e7bd290bb7021bf2775d1ddf6bdb2e8e56d37a9a8c20c40d9e11529dc640579",
+          "file": "catalog/packages/mako-music-web-3e7bd290bb.zip"
+        }
+      }
+    },
+    {
+      "id": "attack-of-eebfall",
+      "soon": true,
+      "name": "Attack of EEBFall",
+      "tagline": "A story game about Leon, his friends and the walls",
+      "category": "games"
+    },
+    {
+      "id": "titan-world",
+      "soon": true,
+      "name": "Titan World",
+      "tagline": "A 3D world to walk through, fly over and control",
+      "category": "games"
+    }
+  ]
+}
