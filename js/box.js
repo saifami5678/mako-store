@@ -12,7 +12,7 @@
   addEventListener('unhandledrejection', (e) => out.postMessage({ mako: 'error', text: String(e.reason?.message || e.reason) }, '*'));
   out.postMessage({ mako: 'ready' }, '*');
 
-  function start({ files, entry, saves, internet }) {
+  function start({ files, entry, saves, internet, own: trusted }) {
     if (!internet) for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection']) try { delete window[k]; window[k] = undefined; } catch { /* not there */ }
     const map = new Map(files.map((f) => [f.path, f])), low = new Map(files.map((f) => [f.path.toLowerCase(), f.path]));
     const folder = (p) => ROOT + p.slice(0, p.lastIndexOf('/') + 1), read = (p) => new TextDecoder().decode(map.get(p).buf);
@@ -59,8 +59,8 @@
     };
     const fix = (o, k, v) => { try { Object.defineProperty(o, k, { configurable: true, ...v }); } catch { /* this browser does not allow it */ } };
     const local = storage(kept, () => { timer ||= setTimeout(send, 150); }), sess = storage(new Map(), () => {}); let cookies = '';
-    fix(window, 'localStorage', { get: () => local }); fix(window, 'sessionStorage', { get: () => sess }); fix(window, 'indexedDB', { get: () => undefined });
-    fix(document, 'cookie', { get: () => cookies, set: (v) => { cookies = String(v).split(';')[0]; } });
+    if (!trusted) { fix(window, 'localStorage', { get: () => local }); fix(window, 'sessionStorage', { get: () => sess }); fix(window, 'indexedDB', { get: () => undefined }); }   // the owner's apps keep their normal storage
+    if (!trusted) fix(document, 'cookie', { get: () => cookies, set: (v) => { cookies = String(v).split(';')[0]; } });
     const never = new Promise(() => {}); fix(navigator, 'serviceWorker', { get: () => ({ register: () => never, ready: never, controller: null, getRegistrations: async () => [], getRegistration: async () => undefined, addEventListener() {}, removeEventListener() {} }) });
     for (const k of ['pushState', 'replaceState']) { const f = history[k]; history[k] = function (...a) { try { f.apply(this, a.slice(0, 2)); } catch { /* not allowed here */ } }; }
     window.open = (u) => { if (u) out.postMessage({ mako: 'link', url: String(u) }, '*'); return null; };
