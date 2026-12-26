@@ -34,7 +34,7 @@ export async function unpack(u8, meta, step) {
   await flush();
   const libs = w.kind === 'python' ? await preparePython(sources, (p) => step?.(0.1 + p * 0.9)) : undefined;
   const old = await db.get('lib', meta.id);
-  await db.put('lib', meta.id, { ...meta, key, entry: w.entry, kind: w.kind, libs, size: w.files.reduce((s, e) => s + e.size, 0), installed: Date.now(), opened: old?.opened || 0 });
+  await db.put('lib', meta.id, { ...meta, key, entry: w.entry, kind: w.kind, libs, size: w.files.reduce((s, e) => s + e.size, 0), installed: Date.now(), opened: old?.opened || 0, time: old?.time || 0 });
   if (old && old.key !== key) await db.delRange('files', db.under(`${meta.id}\n${old.key}\n`));
 }
 export async function install(app, step) {

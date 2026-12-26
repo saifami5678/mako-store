@@ -1,13 +1,13 @@
 // Publishing an app, and the owner's review desk.
 import { state, call, send, file, authHeaders, privatePic, formLink, reload } from './api.js';
-import { h, toast, size, day, capsule, ask, sheet, busy } from './ui.js';
+import { h, toast, size, day, tile, ask, sheet, busy } from './ui.js';
 import { CATEGORIES, PLATFORMS, LIMITS, checkWeb, checkListing, cleanVersion } from '../shared/rules.js';
 import { inflate, install } from './install.js';
 import { asZip, zipOf } from './open.js';
 import * as db from './db.js';
 
 const refresh = () => dispatchEvent(new Event('mako:refresh'));
-const cap = (a, extra) => { const c = capsule(a, null, extra); privatePic(a.icon).then((u) => u && c.append(h('img', { src: u, alt: '' }))); return c; };
+const cap = (a, extra) => { const c = tile(a, null, extra); privatePic(a.icon).then((u) => u && c.replaceChildren(h('img', { src: u, alt: '' }))); return c; };
 
 /** Makes a picture a sensible size before it is sent. This also removes hidden data such as the place a photo was taken. */
 async function shrink(f, icon) {
@@ -39,9 +39,9 @@ export async function editPage(id, from) {
   const a = id === 'new' ? null : (await call('GET', 'api/mine')).apps.find((x) => x.id === id); if (id !== 'new' && (!a || a.waiting)) { location.hash = '#/publish'; return []; }
   const f = { name: h('input', { maxlength: 40, required: true, value: a?.name || '' }), tagline: h('input', { maxlength: 90, required: true, value: a?.tagline || '' }), about: h('textarea', { rows: 7, maxlength: 4000, required: true }), category: h('select', {}, Object.entries(CATEGORIES).map(([k, v]) => h('option', { value: k, selected: k === a?.category }, v))), internet: h('input', { type: 'checkbox', checked: !!a?.internet }), rights: h('input', { type: 'checkbox' }), version: h('input', { maxlength: 20, value: '', placeholder: a?.files[0] ? `Now ${a.files[0].version}` : '1.0' }) }; f.about.value = a?.about || '';
   const local = !a && from ? await db.get('lib', from) : null; if (local) f.name.value = local.name; f.internet.checked ||= !!local?.internet;
-  let iconBlob = null, shotBlobs = null; const picked = local ? { web: await zipOf(local) } : {}, preview = a ? cap(a, 'big') : capsule({ category: 'games' }, null, 'big empty'), shotRow = h('div', { class: 'thumbs' });
+  let iconBlob = null, shotBlobs = null; const picked = local ? { web: await zipOf(local) } : {}, preview = a ? cap(a, 'big') : tile(null, null, 'big'), shotRow = h('div', { class: 'thumbs' });
   if (a?.shots) for (const s of a.shots) privatePic(s).then((u) => u && !shotBlobs && shotRow.append(h('img', { src: u, alt: '' })));
-  const pickIcon = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', onchange: async (e) => { const x = e.target.files[0]; if (!x) return; try { iconBlob = await shrink(x, true); preview.classList.remove('empty'); preview.replaceChildren(h('img', { src: URL.createObjectURL(iconBlob), alt: '' })); } catch (err) { toast(err.message); e.target.value = ''; } } });
+  const pickIcon = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', onchange: async (e) => { const x = e.target.files[0]; if (!x) return; try { iconBlob = await shrink(x, true); preview.replaceChildren(h('img', { src: URL.createObjectURL(iconBlob), alt: '' })); } catch (err) { toast(err.message); e.target.value = ''; } } });
   const pickShots = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', multiple: true, onchange: async (e) => { const list = [...e.target.files].slice(0, LIMITS.shots); if (!list.length) return; try { shotBlobs = await Promise.all(list.map((x) => shrink(x))); shotRow.replaceChildren(...shotBlobs.map((b) => h('img', { src: URL.createObjectURL(b), alt: '' }))); } catch (err) { toast(err.message); } } });
   const platform = (k) => {
     const now = a?.files.find((x) => x.platform === k), out = h('div', {}, now ? h('p', { class: 'note' }, `Now: ${now.filename}, version ${now.version}, ${size(now.size)}`) : k === 'web' && local ? h('p', { class: 'good' }, `${local.name} from your library is added.`) : null);

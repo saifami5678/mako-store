@@ -36,9 +36,11 @@ export async function openFiles(files) {
   } catch (e) { note.textContent = e.name === 'QuotaExceededError' ? 'There is not enough space on this device.' : e.message || 'This file could not be opened.'; note.className = 'bad'; bar.remove(); d.append(h('button', { class: 'btn', type: 'button', onclick: () => d.close() }, 'Close')); }
   running = false;
 }
+const picker = () => h('input', { type: 'file', accept: ACCEPT, multiple: true, hidden: true, 'aria-label': 'Game file', onchange: (e) => { const l = [...e.target.files]; e.target.value = ''; openFiles(l); } });
+export function pickFile() { const p = picker(); document.body.append(p); p.addEventListener('change', () => p.remove()); p.addEventListener('cancel', () => p.remove()); p.click(); }
 export function openPanel() {
-  const pick = h('input', { type: 'file', accept: ACCEPT, multiple: true, hidden: true, 'aria-label': 'Game file', onchange: (e) => { const l = [...e.target.files]; e.target.value = ''; openFiles(l); } });
-  return h('section', { class: 'open' }, h('div', {}, h('h2', {}, 'Have a game file?'), h('p', {}, 'Drop in a .zip, .html or .py file and play it right away. It stays on this device and nobody else sees it.')), h('button', { class: 'btn', type: 'button', onclick: () => pick.click() }, 'Open a file'), pick);
+  const pick = picker();
+  return h('section', { class: 'open' }, h('div', {}, h('h2', {}, 'Have a game file?'), h('p', {}, 'Drop a .zip, .html or .py file here and it opens right away. It stays on this device.')), h('button', { class: 'btn quiet', type: 'button', onclick: () => pick.click() }, 'Choose a file'), pick);
 }
 async function fromDrop(items) {   // folders too
   const out = [], read = async (e, at) => { if (e.isFile) { const f = await new Promise((ok, no) => e.file(ok, no)); f.path = at + f.name; out.push(f); } else { const r = e.createReader(); for (;;) { const l = await new Promise((ok, no) => r.readEntries(ok, no)); if (!l.length) break; for (const x of l) if (!/^(\.git|node_modules|__pycache__|\.DS_Store)$/.test(x.name)) await read(x, `${at}${e.name}/`); } } };

@@ -16,6 +16,7 @@ if (!app) say(h('p', {}, 'This app is not installed on this device.'), h('a', { 
 else {
   document.title = app.name; document.getElementById('title').textContent = app.name;
   db.put('lib', id, { ...app, opened: Date.now() });
+  setInterval(async () => { if (document.hidden) return; const x = await db.get('lib', id); if (x) db.put('lib', id, { ...x, time: (x.time || 0) + 15 }); }, 15e3);   // time played, shown in the library
   if (app.trial) document.querySelector('.pback').href = './#/' + (new URLSearchParams(location.search).get('from') || 'publish');
   const frame = h('iframe', { title: app.name, allow: `fullscreen; autoplay; gamepad; accelerometer; gyroscope${app.trusted ? '; camera; microphone; clipboard-write; screen-wake-lock' : ''}` });
   if (app.trusted) {

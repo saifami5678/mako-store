@@ -14,6 +14,14 @@ A free store for games and apps. Install the store on a phone or laptop, then in
 | Android | Open it in Chrome, tap the ⋮ menu, then Add to Home screen or Install app |
 | Windows, Mac, Linux | Open it in Edge or Chrome and press the install icon in the address bar |
 
+## Find your way around
+
+| Press | To |
+| --- | --- |
+| `Ctrl K` or `/` | Search apps, pages and actions |
+| `←` `→` in a screenshot | See the next one |
+| Navy, Light, Auto | Change the colours. On a phone, this is under Account |
+
 ## Play your own file
 
 Press **Open a file**, or drop a file anywhere on the store.
@@ -52,4 +60,4 @@ GitHub allows 100 MB per file, 1 GB for the whole website and about 100 GB of do
 
 `npm test` checks the server and the upload rules. `tests/browser.mjs` drives the real store in Chrome.
 
-Fonts: Dela Gothic One and Zen Maru Gothic (SIL Open Font License). Python: [Pyodide](https://pyodide.org) (Mozilla Public License 2.0).
+Font: Zen Kaku Gothic New (SIL Open Font License). Python: [Pyodide](https://pyodide.org) (Mozilla Public License 2.0).
