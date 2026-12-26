@@ -39,10 +39,6 @@
         "catalog/images/sbs-cycle-12eb09084e.jpg",
         "catalog/images/sbs-cycle-bee54edf21.jpg"
       ],
-      "source": {
-        "repo": "saifami5678/SBS-Cycle-SG-Game",
-        "commit": "a319adc4245c96bd20bd214173f3a32cc51e5fc1"
-      },
       "builds": {
         "web": {
           "version": "2026.12.27",
@@ -81,7 +77,11 @@
           "notes": "",
           "date": "2026-12-26T03:39:51.000Z"
         }
-      ]
+      ],
+      "source": {
+        "repo": "saifami5678/SBS-Cycle-SG-Game",
+        "commit": "a319adc4245c96bd20bd214173f3a32cc51e5fc1"
+      }
     },
     {
       "id": "study-buddy",
