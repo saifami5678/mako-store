@@ -15,7 +15,7 @@ const run = (cmd, args, ms) => new Promise((ok) => execFile(cmd, args, { timeout
 /** Microsoft Defender on Windows, ClamAV elsewhere. MAKO_SCANNER can name another program that exits 0 for clean and non-zero for infected. */
 export async function virusScan(file, size = 0) {
   const ms = Math.round(180e3 + size / 1e9 * 180e3);
-  if (process.env.MAKO_SCANNER) { const r = await run(process.env.MAKO_SCANNER, [file], ms); return { by: 'the scanner', clean: r.code === null ? null : r.code === 0 }; }
+  if (process.env.MAKO_SCANNER) { const own = process.env.MAKO_SCANNER, r = await (/\.m?js$/.test(own) ? run(process.execPath, [own, file], ms) : run(own, [file], ms)); return { by: 'the scanner', clean: r.code === null ? null : r.code === 0 }; }
   if (process.platform === 'win32') {
     const exe = join(process.env.ProgramFiles || 'C:\\Program Files', 'Windows Defender', 'MpCmdRun.exe');
     if (existsSync(exe)) { const r = await run(exe, ['-Scan', '-ScanType', '3', '-File', file, '-DisableRemediation'], ms); return { by: 'Microsoft Defender', clean: r.code === 0 ? true : r.code === 2 && /threat|found/i.test(r.out) ? false : null }; }

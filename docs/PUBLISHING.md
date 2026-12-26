@@ -8,7 +8,15 @@
 | Python game | One `.py` file, or a `.zip` with `main.py` |
 | Program | `.exe`, `.msi`, `.apk`, `.dmg`, `.AppImage` or `.deb` (only when the store's server is on) |
 
-Also a square icon and up to 12 screenshots. Try your file first with **Open a file** on the front page.
+Choose the file first. The store reads it and fills in what it finds:
+
+| It looks in | For |
+| --- | --- |
+| The page title, the manifest, `set_caption` in pygame | The name |
+| The page description, the README, the text at the top of `main.py` | The line and the description |
+| The page icon, the manifest, a file called `icon` or `logo` | The icon |
+
+Then press **Try it and take pictures**, play, and press **Take a picture** at good moments. You can change everything, and add up to 12 pictures of your own. A game without an icon gets one with its first letter.
 
 ## How big can it be?
 
@@ -40,4 +48,8 @@ They run sealed, so a few things are different from a normal website:
 - `print`, `input`, `time.sleep`, `turtle` and `pygame` work as they do on a computer. So do NumPy and Pillow.
 - Files your game writes, such as high scores, are kept (up to 1.5 MB).
 - `tkinter`, `kivy` and `arcade` do not work.
-- Phones get on-screen arrows, Space and Enter.
+- They also run on iPhones and browsers that cannot pause Python. There the store rewrites the waiting parts of your code when the game starts. Your files stay as they are.
+
+## On phones
+
+A game that listens to keys gets on-screen buttons for the keys it uses. A game that already works with touch gets none, but people can switch them on. Controllers press the same keys, unless your game reads the controller itself.

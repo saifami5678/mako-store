@@ -33,12 +33,12 @@ async function getPackage(app, b, outer, step) {
     const skip = r.status === 206 || whole ? 0 : off, out = new Uint8Array(len); let at = 0, seen = 0;   // a server that ignores ranges sends the whole file
     for (const rd = r.body.getReader(); at < len;) { const { done, value } = await rd.read(); if (done) break; alive(); const a = Math.max(0, skip - seen), c = value.subarray(a, a + len - at); seen += value.length; out.set(c, at); at += c.length; going.set(n, at); tell(); if (at === len) rd.cancel().catch(() => {}); }
     if (at !== len) throw new Error('The download was cut off.'); if (b.pieces && await hex(out) !== b.pieces[n]) throw new Error('The download arrived damaged, so it was not installed. Try again.');
-    alive(); if (onDisk) await disk.write(`${folder(b)}/${n}`, [out]); else await db.put('files', name(n), { blob: new Blob([out]) }); going.delete(n); got += len; tell();
+    alive(); if (onDisk) await disk.write(`${folder(b)}/${n}`, [out]); else await db.put('files', name(n), await db.keepable(new Blob([out]))); going.delete(n); got += len; tell();
   };
   const worker = async () => { for (let n = todo.shift(); n !== undefined; n = todo.shift()) for (let t = 0; ; t++) try { await one(n); break; } catch (e) { going.delete(n); if (signal.aborted || e.final || e.name === 'QuotaExceededError') throw e; if (!navigator.onLine || t >= 4) throw Object.assign(e, { network: e instanceof TypeError || e.name === 'AbortError' || !navigator.onLine }); await sleep(1000 * 2 ** t, signal); } };
   let why = null; await Promise.all(Array.from({ length: Math.min(3, todo.length) }, () => worker().catch((e) => { why ||= e; stop(); })));   // wait until every one has really stopped
   outer?.removeEventListener('abort', stop); if (outer?.aborted) throw new DOMException('Stopped', 'AbortError'); if (why) throw why;
-  const blobs = []; for (let n = 0; n < count; n++) blobs.push(onDisk ? await disk.read(`${folder(b)}/${n}`) : (await db.get('files', name(n))).blob); const zip = new Blob(blobs);
+  const blobs = []; for (let n = 0; n < count; n++) { const kept = onDisk ? null : await db.get('files', name(n)); blobs.push(kept ? kept.blob || kept.buf : await disk.read(`${folder(b)}/${n}`)); } const zip = new Blob(blobs);
   if (!b.pieces && b.sha256 && b.size < 400e6 && await hex(await zip.arrayBuffer()) !== b.sha256) { await dropPieces(b); throw new Error('The download arrived damaged, so it was not installed. Try again.'); }
   return zip;
 }
@@ -53,14 +53,14 @@ export async function unpack(zip, meta, step, signal) {
   for (const e of w.files) {
     if (signal?.aborted) throw new DOMException('Stopped', 'AbortError');
     const type = typeOf(e.path), large = e.size > 2e6 && !/\.pyw?$/i.test(e.path), data = large ? null : await entryBytes(src, e), row = { path: e.path, type }, before = n;
-    if (!large) row.buf = data.buffer; else if (onDisk) { row.disk = `apps/${meta.id}/${key}/${big++}`; await disk.write(row.disk, (async function* () { let at = 0; for await (const c of entryChunks(src, e)) { if (signal?.aborted) throw new DOMException('Stopped', 'AbortError'); yield c; at += c.length; step?.((before + at) / total * (w.kind === 'python' ? 0.1 : 1)); } })()); } else row.blob = await entryBlob(src, e, type);
+    if (!large) row.buf = data.buffer; else if (onDisk) { row.disk = `apps/${meta.id}/${key}/${big++}`; await disk.write(row.disk, (async function* () { let at = 0; for await (const c of entryChunks(src, e)) { if (signal?.aborted) throw new DOMException('Stopped', 'AbortError'); yield c; at += c.length; step?.((before + at) / total * (w.kind === 'python' ? 0.1 : 1)); } })()); } else Object.assign(row, await db.keepable(await entryBlob(src, e, type)));
     if (w.kind === 'python' && /\.pyw?$/i.test(e.path)) sources[e.path] = new TextDecoder().decode(data);
     batch.push([`${meta.id}\n${key}\n${e.path}`, row]); held += row.disk ? 0 : e.size; n += e.size; if (held > 32e6 || batch.length > 200) await flush(); step?.((n / total) * (w.kind === 'python' ? 0.1 : 1));
   }
   await flush();
   } catch (e) { await clean().catch(() => {}); throw e; }   // leave nothing behind when it is stopped or runs out of space
   const libs = w.kind === 'python' ? await preparePython(sources, (p) => step?.(0.1 + p * 0.9)) : undefined, old = await db.get('lib', meta.id);
-  await db.put('lib', meta.id, { ...meta, key, entry: w.entry, kind: w.kind, libs, size: total, installed: Date.now(), opened: old?.opened || 0, time: old?.time || 0 });
+  await db.put('lib', meta.id, { ...meta, key, entry: w.entry, kind: w.kind, libs, size: total, installed: Date.now(), opened: old?.opened || 0, time: old?.time || 0, pad: old?.pad });
   if (old && old.key !== key) { await db.delRange('files', db.under(`${meta.id}\n${old.key}\n`)); await disk.drop(`apps/${meta.id}/${old.key}`); }
 }
 /** step(share, {got, total, phase}) reports how far it is. Stop it with options.signal; what has arrived is kept. */
@@ -71,7 +71,7 @@ export async function install(app, step, { signal } = {}) {
   const est = await navigator.storage?.estimate?.().catch(() => null); if (est?.quota && b.size > 50e6 && est.quota - est.usage < b.size * 2) throw new Error(`There is not enough space on this device. ${app.name} needs about ${human(b.size * 2)} free while it installs.`);
   const zip = await getPackage(app, b, signal, (got, total) => step?.(got / total * 0.85, { got, total, phase: 'download' }));
   const icon = app.icon ? await fetch(new URL(app.icon, app.base), { headers: app.headers, signal: AbortSignal.timeout(2e4) }).then((r) => (r.ok ? r.blob() : null)).then((x) => x && dataUrl(x)).catch(() => null) : null;
-  await unpack(zip, { id: app.libId || app.id, name: app.name, developer: app.developer, category: app.category, version: b.version, key: b.sha256 || String(Date.now()), trusted: !!app.trusted, internet: !!app.internet, icon, trial: !!app.libId }, (p) => step?.(0.85 + p * 0.15, { phase: 'unpack' }), signal);
+  await unpack(zip, { id: app.libId || app.id, name: app.name, developer: app.developer, category: app.category, version: b.version, key: b.sha256 || String(Date.now()), trusted: !!app.trusted, saves: app.trusted ? app.saves : undefined, internet: !!app.internet, icon, trial: !!app.libId }, (p) => step?.(0.85 + p * 0.15, { phase: 'unpack' }), signal);
   await dropPieces(b); navigator.storage?.persist?.().catch(() => {});
 }
 export async function uninstall(id) { await db.del('lib', id); await db.delRange('files', db.under(`${id}\n`)); await disk.drop(`apps/${id}`); await db.del('saves', id); await db.delRange('saves', db.under(`~sync\n${id}\n`)); if (!(await db.all('lib')).some((x) => x.kind === 'python')) await dropPython(); }

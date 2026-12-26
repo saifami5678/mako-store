@@ -13,31 +13,62 @@
           "url": "https://saifami5678.github.io/SBS-Cycle-SG-Game/"
         }
       ],
+      "saves": {
+        "keys": [
+          "sbsCycle.*",
+          "makoSgMomo*"
+        ],
+        "not": [
+          "sbsCycle.device",
+          "sbsCycle.account",
+          "sbsCycle.upd"
+        ],
+        "dbs": [
+          "makoSgMomo"
+        ]
+      },
+      "card": 1,
       "developer": "saifami5678",
       "trusted": true,
-      "updated": "2026-12-26T06:32:50.000Z",
+      "updated": "2026-12-26T16:56:51.000Z",
       "icon": "catalog/images/sbs-cycle-751bc8b794.png",
       "shots": [
         "catalog/images/sbs-cycle-7fd311e296.jpg",
-        "catalog/images/sbs-cycle-22020bac0f.jpg",
-        "catalog/images/sbs-cycle-32395b0bc9.jpg",
-        "catalog/images/sbs-cycle-f1d9597094.jpg",
-        "catalog/images/sbs-cycle-723563e4d1.jpg"
+        "catalog/images/sbs-cycle-2419ca118e.jpg",
+        "catalog/images/sbs-cycle-e8d5945e5d.jpg",
+        "catalog/images/sbs-cycle-12eb09084e.jpg",
+        "catalog/images/sbs-cycle-bee54edf21.jpg"
       ],
+      "source": {
+        "repo": "saifami5678/SBS-Cycle-SG-Game",
+        "commit": "a319adc4245c96bd20bd214173f3a32cc51e5fc1"
+      },
       "builds": {
         "web": {
-          "version": "2026.12.26b",
-          "notes": "The newest version from GitHub, from the afternoon of 26 December.",
-          "size": 1592725,
+          "version": "2026.12.27",
+          "notes": "A festival house at the destination, slot machines, dice duels, coin rain and a new game screen.",
+          "size": 1610573,
           "piece": 16000000,
           "pieces": [
-            "0cae2b178a20f026ebc12f00826131a26b5d97af619c3820ed041364388f6575"
+            "33002e010b1cc28cdc1e2af0dd8879e5e7c6662a69587177ecf35118a36f2075"
           ],
-          "sha256": "0cae2b178a20f026ebc12f00826131a26b5d97af619c3820ed041364388f6575",
-          "file": "catalog/packages/sbs-cycle-web-0cae2b178a.zip"
+          "sha256": "33002e010b1cc28cdc1e2af0dd8879e5e7c6662a69587177ecf35118a36f2075",
+          "file": "catalog/packages/sbs-cycle-web-33002e010b.zip"
         }
       },
       "history": [
+        {
+          "platform": "web",
+          "version": "2026.12.27",
+          "notes": "A festival house at the destination, slot machines, dice duels, coin rain and a new game screen.",
+          "date": "2026-12-26T16:56:51.000Z"
+        },
+        {
+          "platform": "web",
+          "version": "2026.12.26.2",
+          "notes": "One month is chosen at first, and an earlier choice is kept.\nPersonal weekly screen, New Year's Eve finale, game settings, helpers, renovation, surprises and the King.",
+          "date": "2026-12-26T08:51:51.000Z"
+        },
         {
           "platform": "web",
           "version": "2026.12.26b",
@@ -65,6 +96,14 @@
           "url": "https://saifami5678.github.io/study-buddy/"
         }
       ],
+      "saves": {
+        "keys": [
+          "study-buddy-v1"
+        ],
+        "dbs": [
+          "study-buddy"
+        ]
+      },
       "developer": "saifami5678",
       "trusted": true,
       "updated": "2026-12-22T03:20:30.000Z",
@@ -92,7 +131,11 @@
           "notes": "",
           "date": "2026-12-22T03:20:30.000Z"
         }
-      ]
+      ],
+      "source": {
+        "repo": "saifami5678/study-buddy",
+        "commit": "96572dc06bc34495632d746e053f1a3a08ead700"
+      }
     },
     {
       "id": "mako-music",
@@ -101,6 +144,14 @@
       "category": "music",
       "internet": false,
       "about": "A music studio that writes and performs original orchestral pieces in the spirit of hand-painted animated films.\n\nPick one of nine scenes and it composes a theme, builds it up and brings it home. Choose the length, key, tempo and soloist, or tap in your own tune and let a piece grow from it. Save the result as WAV, OGG or MIDI.\n\nInstruments: Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0) and VSCO 2 Community Edition by Versilian Studios (CC0), trimmed and compressed.",
+      "saves": {
+        "keys": [
+          "mako.piece",
+          "mako.mix",
+          "mako.shelf"
+        ]
+      },
+      "card": 1,
       "developer": "saifami5678",
       "trusted": true,
       "updated": "2026-12-19T12:14:53.000Z",
@@ -129,7 +180,11 @@
           "notes": "",
           "date": "2026-12-19T12:14:53.000Z"
         }
-      ]
+      ],
+      "source": {
+        "repo": "saifami5678/mako-music",
+        "commit": "ac7e30ff2c0d6fe9be43899995b29ebe02fda4be"
+      }
     },
     {
       "id": "attack-of-eebfall",
@@ -143,7 +198,8 @@
       "soon": true,
       "name": "Titan World",
       "tagline": "A 3D world to walk through, fly over and control",
-      "category": "games"
+      "category": "games",
+      "early": "https://saifami5678.github.io/Titan-world/"
     }
   ]
 }

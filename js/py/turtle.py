@@ -2,7 +2,9 @@
 import math, sys, time
 import js
 from pyodide.ffi import create_proxy, run_sync
-from _mako import breathe, pause, _wait
+import _mako, _turns
+from _mako import breathe, pause
+from _turns import Later
 
 
 class TurtleGraphicsError(Exception): pass
@@ -37,6 +39,8 @@ class _Screen:
         self._w, self._h, self._bg, self._pic, self._mode, self._cm = 800, 640, '#ffffff', None, 'standard', 1.0
         self._trace, self._count, self._delay, self._seq, self._open, self._shown, self._busy, self._drawn = 1, 0, 10, 0, True, False, False, 0
         self._shapes, self._world, self._drag, self._sc, self._leave = dict(_SHAPES), None, None, [], False
+        self._steps, self._loads = [], []
+        if not _mako.hold: _turns.after = self._after
         self._k = max(1, min(2, js.window.devicePixelRatio or 1)); self._size()
         self._down = create_proxy(self._key); self._mouse = create_proxy(self._pointer)
         for t in ('keydown', 'keyup'): js.window.addEventListener(t, self._down)
@@ -73,14 +77,16 @@ class _Screen:
         elif k == 'image':
             x, y = self._xy(it[2]); b = self._images.get(it[3])
             if b: c.drawImage(b, x - b.width / 2, y - b.height / 2)
-    def _add(self, t, *item):
-        self._seq += 1; it = (self._seq,) + item; t._items.append(it); self._item(self._pc, it); self._dirty = True; return it
+    def _add(self, t, *item, paint=True):
+        self._seq += 1; it = (self._seq,) + item; t._items.append(it)
+        if paint: self._item(self._pc, it)
+        return it
     def _redraw(self):
         self._pc.setTransform(1, 0, 0, 1, 0, 0); self._pc.clearRect(0, 0, self._paper.width, self._paper.height); self._pc.setTransform(self._k, 0, 0, self._k, 0, 0)
         for it in sorted((i for t in self._turtles for i in t._items), key=lambda i: i[0]): self._item(self._pc, it)
     def _draw(self):
         self._show(); c = self._ctx; c.setTransform(self._k, 0, 0, self._k, 0, 0); c.fillStyle = self._bg; c.fillRect(0, 0, self._w, self._h)
-        if self._pic: b = self._images[self._pic]; c.drawImage(b, (self._w - b.width) / 2, (self._h - b.height) / 2)
+        if self._pic and self._images.get(self._pic): b = self._images[self._pic]; c.drawImage(b, (self._w - b.width) / 2, (self._h - b.height) / 2)
         c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(self._paper, 0, 0); c.setTransform(self._k, 0, 0, self._k, 0, 0)
         for t in self._turtles:
             if t._live: self._item(c, (0, 'line', [t._live, t._pos], t._pc, t._width))
@@ -89,7 +95,7 @@ class _Screen:
         self._drawn = time.perf_counter()
     def _tick(self):
         if not self._open: raise Terminator
-        if self._trace == 0: return
+        if self._trace == 0 or not _mako.hold: return
         self._count += 1
         if self._count % self._trace == 0 and time.perf_counter() - self._drawn > 0.014: self._draw(); self._pump(); breathe()
 
@@ -109,39 +115,68 @@ class _Screen:
     def _hit(self, p):
         for t in reversed(self._turtles):
             if t._seen and math.hypot(p[0] - t._pos[0], p[1] - t._pos[1]) <= t._radius(): return t
+    def _due(self):
+        """The program's own functions that have to be called now, one after the other."""
+        while self._events:
+            kind, a, b = self._events.pop(0)
+            if kind in 'du':
+                f = self._keys.get((a, kind)) or self._keys.get(('', kind))
+                if f: yield f, ()
+            elif kind == 'pointerdown':
+                t = self._hit(a); self._drag = t
+                for f in (t._on.get(('c', b), []) if t else []): yield f, a
+                for f in self._clicks.get(b, []): yield f, a
+                if self._leave: raise Terminator
+            elif kind == 'pointermove' and self._drag:
+                for f in self._drag._on.get(('m', 1), []): yield f, a
+            elif kind == 'pointerup' and self._drag:
+                t, self._drag = self._drag, None
+                for f in t._on.get(('r', b), []): yield f, a
+        now = time.perf_counter(); due = [x for x in self._timers if x[0] <= now]; self._timers = [x for x in self._timers if x[0] > now]
+        for _, f in sorted(due, key=lambda x: x[0]): yield f, ()
     def _pump(self):
         if self._busy: return
         self._busy = True
         try:
-            while self._events:
-                kind, a, b = self._events.pop(0)
-                if kind in 'du':
-                    f = self._keys.get((a, kind)) or self._keys.get(('', kind))
-                    if f: f()
-                elif kind == 'pointerdown':
-                    t = self._hit(a); self._drag = t
-                    for f in (t._on.get(('c', b), []) if t else []): f(*a)
-                    for f in self._clicks.get(b, []): f(*a)
-                    if self._leave: raise Terminator
-                elif kind == 'pointermove' and self._drag:
-                    for f in self._drag._on.get(('m', 1), []): f(*a)
-                elif kind == 'pointerup' and self._drag:
-                    t, self._drag = self._drag, None
-                    for f in t._on.get(('r', b), []): f(*a)
-            now = time.perf_counter(); due = [x for x in self._timers if x[0] <= now]; self._timers = [x for x in self._timers if x[0] > now]
-            for _, f in sorted(due, key=lambda x: x[0]): f()
+            for f, a in self._due(): f(*a)
         finally: self._busy = False
+
+    # the same for browsers that cannot pause Python: movements are noted down first and shown while the program waits
+    async def _listen(self):
+        if self._busy: return
+        self._busy = True
+        try:
+            for f, a in self._due(): await _turns.wait(f(*a))
+        finally: self._busy = False
+    async def _play(self, t, a, end, turn, deg, n, item, delay):
+        for i in range(1, n):
+            was = t._pos, t._h, t._live
+            t._pos, t._h, t._live = a + (end - a) * (i / n), turn + deg * i / n, a if item else None
+            self._draw(); t._pos, t._h, t._live = was
+            await self._listen(); await pause(delay / 1000)
+        if item and any(x is item for x in reversed(t._items)): self._item(self._pc, item)
+    async def _after(self, now=False):
+        while self._loads: name, data = self._loads.pop(0); self._images[name] = await js.mako.image(data)
+        while self._steps: await self._play(*self._steps.pop(0))
+        if self._open and (now or (self._trace and time.perf_counter() - self._drawn > 0.014)):
+            self._draw(); await self._listen(); b = breathe(0.004)
+            if b: await b
+    async def _forever(self):
+        while self._open: self._draw(); await self._listen(); await pause(0.008)
+        raise Terminator
 
     # the functions programs use
     def update(self):
         if not self._open: raise Terminator
+        if not _mako.hold: return Later(lambda: self._after(True))
         self._draw(); self._pump(); breathe(0.004)
     def mainloop(self):
+        if not _mako.hold: return Later(self._forever)
         while self._open: self._draw(); self._pump(); pause(0.008)
         raise Terminator
     done = mainloop
     def bye(self): self._open = False; raise Terminator
-    def exitonclick(self): self._leave = True; self.mainloop()
+    def exitonclick(self): self._leave = True; return self.mainloop()
     def tracer(self, n=None, delay=None):
         if n is None: return self._trace
         self._trace = int(n)
@@ -163,7 +198,9 @@ class _Screen:
         self._bg = self._colour(c); self._draw()
     def _picture(self, name):
         if name not in self._images:
-            with open(name, 'rb') as f: self._images[name] = run_sync(js.mako.image(js.Uint8Array.new(f.read())))
+            with open(name, 'rb') as f: data = js.Uint8Array.new(f.read())
+            if _mako.hold: self._images[name] = run_sync(js.mako.image(data))
+            else: self._images[name] = None; self._loads.append((name, data))
     def bgpic(self, name=None):
         if name is None: return self._pic or 'nopic'
         if name == 'nopic': self._pic = None
@@ -246,14 +283,16 @@ class RawTurtle:
 
     # moving
     def _go(self, end):
-        s, a = self.screen, self._pos; end = Vec2D(*end)
-        if self._speed and s._trace == 1:
+        s, a = self.screen, self._pos; end = Vec2D(*end); glide = self._speed and s._trace == 1
+        if glide and not _mako.hold: n = 1 + int(abs(end - a) / (3 * 1.1 ** self._speed * self._speed))
+        elif glide:
             d = abs(end - a); n = 1 + int(d / (3 * 1.1 ** self._speed * self._speed))
             if self._pen: self._live = a
             for i in range(1, n): self._pos = a + (end - a) * (i / n); s._draw(); s._pump(); pause(s._delay / 1000)
             self._live = None
         self._pos = end
-        if self._pen and end != a: s._add(self, 'line', [a, end], self._pc, self._width)
+        it = s._add(self, 'line', [a, end], self._pc, self._width, paint=_mako.hold or not glide) if self._pen and end != a else None
+        if glide and not _mako.hold: s._steps.append((self, a, end, self._h, 0, n, it, s._delay))
         if self._fill is not None: self._fill.append(end)
         if self._poly is not None: self._poly.append(end)
         s._tick()
@@ -261,6 +300,7 @@ class RawTurtle:
         s = self.screen
         if self._speed and s._trace == 1 and self._seen and abs(deg) > 1:
             n = 1 + int(abs(deg) / (3.0 * self._speed)); a = self._h
+            if not _mako.hold: s._steps.append((self, self._pos, self._pos, a, deg, n, None, s._delay)); n = 0
             for i in range(1, n): self._h = a + deg * i / n; s._draw(); s._pump(); pause(s._delay / 1000)
             self._h = a
         self._h = (self._h + deg) % 360; s._tick()
@@ -348,7 +388,7 @@ class RawTurtle:
         return [('poly', self._points(), self._fc, self._pc, self._ol)] if len(s) > 1 else []
     def _radius(self):
         s = self.screen._shapes[self._shape]
-        if isinstance(s, str): b = self.screen._images[s]; return max(b.width, b.height) / 2
+        if isinstance(s, str): b = self.screen._images[s]; return max(b.width, b.height) / 2 if b else 10
         return max(max(abs(p - self._pos) for p in self._points()), 10)
     def showturtle(self): self._seen = True; self.screen._tick()
     def hideturtle(self): self._seen = False; self.screen._tick()
@@ -409,11 +449,11 @@ def _export():
     for n in ('clearscreen', 'resetscreen'): g[n] = (lambda n: lambda: getattr(Screen(), n)())(n[:-6])
     g['onscreenclick'] = lambda *a, **k: Screen().onclick(*a, **k); g['exitonclick'] = lambda: Screen().exitonclick()
 _export()
-__all__ = [n for n in globals() if not n.startswith('_') and n not in ('js', 'sys', 'time', 'math', 'breathe', 'pause', 'create_proxy', 'run_sync')]
+__all__ = [n for n in globals() if not n.startswith('_') and n not in ('js', 'sys', 'time', 'math', 'breathe', 'pause', 'create_proxy', 'run_sync', 'Later')]
 
 
 def _finish():
     """The program ended without mainloop(). Keep the last picture and keep listening if it set up keys or timers."""
     if _screen and _screen._open:
         _screen._draw()
-        if _screen._keys or _screen._timers or _screen._clicks: _screen.mainloop()
+        if _screen._keys or _screen._timers or _screen._clicks: return _screen.mainloop()

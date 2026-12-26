@@ -12,7 +12,7 @@
 <script type="module" src="js/player.js"></script>
 </head>
 <body class="player">
-<header class="pbar"><a class="pback" href="./#/library">Back to the store</a><strong id="title"></strong><button id="full" type="button">Full screen</button></header>
+<header class="pbar"><a class="pback" href="./#/library" data-i="prev"><span>Back to the store</span></a><strong id="title"></strong><span class="pacts"><button id="snap" type="button" data-i="cam" hidden><span>Take a picture</span></button><button id="padon" type="button" data-i="games" aria-pressed="false" hidden><span>Buttons</span></button><button id="full" type="button" data-i="full"><span>Full screen</span></button></span></header>
 <main id="stage"><p class="pwait">Opening…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
 </body>

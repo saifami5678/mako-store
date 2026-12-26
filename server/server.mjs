@@ -2,7 +2,7 @@
 import { createServer } from 'node:http';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { copyFile, mkdir, open, readFile, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, open, readFile, readdir, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { networkInterfaces } from 'node:os';
@@ -49,9 +49,12 @@ export async function startServer({ port = 8080, dataDir = join(ROOT, 'server', 
   };
 
   /* ---------- reading requests ---------- */
+  const body = (req) => req.iterator({ destroyOnReturn: false });   // stopping half way must not cut the line, or the answer never arrives
+  /** Lets the rest of a refused upload pass by, so that the browser hears the reason. Windows drops the answer otherwise. */
+  const drain = (req) => new Promise((ok) => { if (req.complete || req.destroyed) return ok(); let n = 0; const t = setTimeout(ok, 15e3), end = () => { clearTimeout(t); ok(); }; req.on('data', (c) => { if ((n += c.length) > 40e6) end(); }); for (const e of ['end', 'close', 'error']) req.once(e, end); req.resume(); });
   const readJson = async (req, max = 64e3) => {
     let n = 0; const parts = [];
-    for await (const c of req) { if ((n += c.length) > max) throw new Stop(413, 'That is too long.'); parts.push(c); }
+    for await (const c of body(req)) { if ((n += c.length) > max) throw new Stop(413, 'That is too long.'); parts.push(c); }
     try { const v = JSON.parse(Buffer.concat(parts).toString() || '{}'); if (v && typeof v === 'object') return v; } catch { /* below */ }
     throw new Stop(400, 'The request could not be read.');
   };
@@ -59,7 +62,7 @@ export async function startServer({ port = 8080, dataDir = join(ROOT, 'server', 
     const path = file('tmp', randomBytes(12).toString('hex')), h = createHash('sha256'), out = createWriteStream(path); let size = 0;
     try {
       if (Number(req.headers['content-length'] || 0) > max) throw new Stop(413, `The file is too large. The limit is ${gb(max)}.`);
-      for await (const c of req) { if ((size += c.length) > max) throw new Stop(413, `The file is too large. The limit is ${gb(max)}.`); h.update(c); if (!out.write(c)) await new Promise((ok) => out.once('drain', ok)); }
+      for await (const c of body(req)) { if ((size += c.length) > max) throw new Stop(413, `The file is too large. The limit is ${gb(max)}.`); h.update(c); if (!out.write(c)) await new Promise((ok) => out.once('drain', ok)); }
       await new Promise((ok, no) => out.end((e) => (e ? no(e) : ok())));
       if (!size) throw new Stop(400, 'The file is empty.');
       return { path, size, sha256: h.digest('hex') };
@@ -109,10 +112,12 @@ export async function startServer({ port = 8080, dataDir = join(ROOT, 'server', 
     finally { setTimeout(() => checking.delete(u.id), 6e5).unref(); }
   }
   const cleanUp = async () => { for (const u of db.all('SELECT id FROM uploads WHERE updated < ?', now() - 3 * 864e5)) if (checking.get(u.id)?.state !== 'checking') await dropUpload(u.id); };
-  await cleanUp(); const timer = setInterval(() => cleanUp().catch(() => {}), 36e5); timer.unref();
+  // Once a day everything the store knows (accounts, ratings, saves) is copied to server/data/backups. The last seven copies are kept.
+  const backups = async () => (await readdir(file('backups'))).filter((f) => /^store-\d{4}-\d\d-\d\d\.db$/.test(f)).sort();
+  const backUp = async () => { const name = `store-${new Date().toLocaleDateString('sv')}.db`, l = await backups(); if (!l.includes(name)) { await rm(file('backups', 'half.db'), { force: true }); db.copyTo(file('backups', 'half.db')); await rename(file('backups', 'half.db'), file('backups', name)); l.push(name); } for (const f of l.sort().slice(0, -7)) await rm(file('backups', f), { force: true }); };
+  const chores = async () => { await cleanUp(); await backUp().catch((e) => console.error('The daily backup did not work:', e.message)); }; await chores(); const timer = setInterval(() => chores().catch(() => {}), 36e5); timer.unref();
   const sweep = async () => {   // delete files nobody points to any more
     const keep = new Set(db.all('SELECT sha256 FROM builds').map((b) => b.sha256));
-    const { readdir } = await import('node:fs/promises');
     for (const f of await readdir(file('builds'))) if (!keep.has(f)) await rm(file('builds', f), { force: true });
     const text = db.all('SELECT draft, listing FROM apps').map((a) => a.draft + a.listing).join();
     for (const f of await readdir(file('images'))) if (!text.includes(f)) await rm(file('images', f), { force: true });
@@ -145,7 +150,13 @@ export async function startServer({ port = 8080, dataDir = join(ROOT, 'server', 
       return { token: session(u.id), me: { name: u.name, role: u.role } };
     }],
     ['POST', /^\/api\/signout$/, ({ req }) => { const t = (req.headers.authorization || '').slice(7); db.run('DELETE FROM sessions WHERE hash = ?', sha(t)); return {}; }],
-    ['GET', /^\/api\/me$/, ({ me }) => ({ me: me && { name: me.name, role: me.role } })],
+    ['GET', /^\/api\/me$/, ({ me }) => ({ me: me && { name: me.name, role: me.role, todo: me.role === 'owner' ? db.get('SELECT (SELECT COUNT(*) FROM apps WHERE waiting = 1) + (SELECT COUNT(*) FROM reports WHERE open = 1) n').n : 0, fix: db.get(`SELECT COUNT(*) n FROM apps WHERE user = ? AND note <> '' AND waiting = 0`, me.id).n } })],
+    ['POST', /^\/api\/reset$/, async ({ req }) => {   // a new password, with the one-time code the owner gave
+      limit(req, 'signin', 12, 900); const b = await readJson(req), u = db.get('SELECT * FROM users WHERE name = ?', String(b.name || '').trim()), c = u && db.get('SELECT * FROM codes WHERE user = ? AND expires > ?', u.id, now());
+      if (!c || u.blocked || c.hash !== sha(String(b.code || '').trim().toLowerCase().replace(/[^a-z0-9]/g, ''))) throw new Stop(403, 'That name and code do not go together, or the code is too old.');
+      if (String(b.password || '').length < 8 || String(b.password).length > 200) throw new Stop(400, 'Passwords need at least 8 characters.');
+      const h = await hashPass(String(b.password)); db.tx(() => { db.run('UPDATE users SET pass = ? WHERE id = ?', h, u.id); db.run('DELETE FROM codes WHERE user = ?', u.id); db.run('DELETE FROM sessions WHERE user = ?', u.id); }); return { token: session(u.id), me: { name: u.name, role: u.role } };
+    }],
     ['POST', /^\/api\/password$/, async ({ req, me }) => {
       need(me); limit(req, 'signin', 12, 900); const b = await readJson(req);
       if (!await samePass(String(b.old || ''), db.get('SELECT pass FROM users WHERE id = ?', me.id).pass)) throw new Stop(403, 'Your current password is not right.');
@@ -221,7 +232,7 @@ export async function startServer({ port = 8080, dataDir = join(ROOT, 'server', 
     ['PUT', /^\/api\/uploads\/([0-9a-f]{24})\/(\d+)$/, async ({ req, id, me, m, url }) => {
       const u = upload(id, me), n = Number(m[2]), from = n * LIMITS.piece, length = Math.min(LIMITS.piece, u.size - from); if (length <= 0) throw new Stop(400, 'That piece does not belong to this file.'); if (checking.has(id)) throw new Stop(409, 'This file is already being checked.');
       const want = url.searchParams.get('sha'), h = createHash('sha256'), f = await open(part(id), 'r+'); let at = 0;
-      try { for await (const c of req) { if (at + c.length > length) throw new Stop(413, 'That piece is too long.'); h.update(c); let w = 0; while (w < c.length) w += (await f.write(c, w, c.length - w, from + at + w)).bytesWritten; at += c.length; } } finally { await f.close(); }
+      try { for await (const c of body(req)) { if (at + c.length > length) throw new Stop(413, 'That piece is too long.'); h.update(c); let w = 0; while (w < c.length) w += (await f.write(c, w, c.length - w, from + at + w)).bytesWritten; at += c.length; } } finally { await f.close(); }
       const hash = h.digest('hex'); if (at !== length || (want && want !== hash)) throw new Stop(422, 'A piece arrived damaged.');
       db.run('INSERT OR REPLACE INTO pieces VALUES (?,?,?)', id, n, hash); db.run('UPDATE uploads SET updated = ? WHERE id = ?', now(), id); return {};
     }],
@@ -253,8 +264,14 @@ export async function startServer({ port = 8080, dataDir = join(ROOT, 'server', 
     ['GET', /^\/api\/desk$/, async ({ me }) => { boss(me); return {
       waiting: db.all('SELECT id FROM apps WHERE waiting = 1 ORDER BY updated').map((r) => forDev(app(r.id))),
       live: db.all(`SELECT id FROM apps WHERE listing IS NOT NULL ORDER BY updated DESC`).map((r) => forDev(app(r.id))),
-      reports: db.all('SELECT * FROM reports WHERE open = 1 ORDER BY created DESC'), limits: limits(), free: await space(),
+      reports: db.all('SELECT * FROM reports WHERE open = 1 ORDER BY created DESC'), limits: limits(), free: await space(), backup: (await backups()).at(-1)?.slice(6, 16) || null,
+      people: db.all(`SELECT u.id, u.name, u.role, u.blocked, u.created, (SELECT COUNT(*) FROM apps WHERE user = u.id) apps, (SELECT COALESCE(SUM(b.size), 0) FROM builds b JOIN apps a ON a.id = b.app WHERE a.user = u.id) used FROM users u ORDER BY u.role = 'owner' DESC, u.created DESC LIMIT 500`),
     }; }],
+    ['POST', /^\/api\/desk\/people\/(\d+)\/(block|allow|code)$/, ({ me, m }) => {
+      boss(me); const u = db.get('SELECT * FROM users WHERE id = ?', Number(m[1])); if (!u) throw new Stop(404, 'That account does not exist.'); if (u.role === 'owner') throw new Stop(409, 'This is your own account.');
+      if (m[2] === 'code') { const abc = 'abcdefghjkmnpqrstuvwxyz23456789', c = [...randomBytes(12)].map((x) => abc[x % abc.length]).join(''); db.run('INSERT OR REPLACE INTO codes VALUES (?,?,?)', u.id, sha(c), now() + 864e5); return { code: c.replace(/(.{4})(?=.)/g, '$1-') }; }
+      db.run('UPDATE users SET blocked = ? WHERE id = ?', m[2] === 'block' ? 1 : 0, u.id); if (m[2] === 'block') { db.run('DELETE FROM sessions WHERE user = ?', u.id); db.run('DELETE FROM codes WHERE user = ?', u.id); } return {};
+    }],
     ['POST', /^\/api\/desk\/([\w-]+)\/(approve|reject|remove|restore)$/, async ({ req, id, me, m }) => {
       boss(me); const a = app(id); if (!a) throw new Stop(404, 'That app does not exist.'); const b = await readJson(req), note = String(b.note || '').trim().slice(0, 600), what = m[2];
       if (what === 'approve') {
@@ -334,7 +351,7 @@ export async function startServer({ port = 8080, dataDir = join(ROOT, 'server', 
     } catch (e) {
       const known = e instanceof Stop; if (!known) console.error(new Date().toISOString(), req.method, path, e);
       if (res.headersSent) return res.destroy();
-      if (!req.complete) res.setHeader('Connection', 'close');
+      if (!req.complete) { await drain(req); if (!req.complete) res.setHeader('Connection', 'close'); }
       res.writeHead(known ? e.code : 500, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: known ? e.message : 'The server had a problem. Try again.', ...(e.extra || {}) }));
       if (!req.complete) req.resume();
     }

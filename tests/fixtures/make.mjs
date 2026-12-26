@@ -40,3 +40,9 @@ await T('image',()=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok('l
 await T('socket',()=>new Promise((ok,no)=>{const w=new WebSocket('wss://example.org/');w.onopen=()=>ok('open');w.onerror=()=>no()}));await T('popup',()=>window.open('about:blank')===null?'blocked':'opened');await T('topMove',()=>{top.location.href='about:blank';return new Promise(()=>{})});
 await T('camera',async()=>{await navigator.mediaDevices.getUserMedia({video:true});return 'camera'});window.RESULT=R;})();</script><p>x</p>`.replaceAll('ORIGIN', "(document.referrer.replace(/\\/player.*/,'').replace(/\\/$/,'')||'http://localhost:8091')") });
 export const escape = zip({ 'index.html': '<!doctype html><title>Away</title><p id="a">stay</p><script>setTimeout(()=>{location.href="https://example.org/?stolen=1"},300)</script>' });
+/** A keyboard game with a page title, a description and a canvas. It writes down every key it hears. */
+export const hopper = `<!doctype html><title>Star Hopper</title><meta name="description" content="Hop from star to star before the night ends."><style>html,body{margin:0;height:100%;background:#08111f;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style><canvas id=c width=800 height=600></canvas><script>
+const g=c.getContext('2d'),keys={};let x=400,y=300,jump=0;window.LOG=[];
+addEventListener('keydown',e=>{keys[e.code]=true;LOG.push('d'+e.code);if(e.code==='Space'){jump++;e.preventDefault()}if(e.key==='p')LOG.push('pause')});
+addEventListener('keyup',e=>{keys[e.code]=false;LOG.push('u'+e.code)});
+(function loop(){if(keys.ArrowLeft)x-=4;if(keys.ArrowRight)x+=4;if(keys.ArrowUp)y-=4;if(keys.ArrowDown)y+=4;g.fillStyle='#08111f';g.fillRect(0,0,800,600);g.fillStyle='#ffd970';for(let i=0;i<40;i++)g.fillRect(i*97%800,i*53%600,3,3);g.beginPath();g.arc(x,y,24,0,7);g.fill();requestAnimationFrame(loop)})();window.RESULT={ok:1};window.POS=()=>[x,y,jump];</script>`;

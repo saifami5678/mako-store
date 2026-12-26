@@ -17,7 +17,7 @@ export async function asZip(files) {
 /** The zip of something already in the library, for publishing it. */
 export async function zipOf(app) { const files = await appFiles(app); return new File([await zipBlob(files.map((f) => ({ name: f.path, blob: f.blob || new Blob([f.buf]) })))], `${slug(app.name) || 'game'}.zip`); }
 
-const nice = (n) => n.replace(/\.(zip|html?|pyw?)$/i, '').replace(/[_-]+/g, ' ').replace(/\s*\(\d+\)$/, '').trim().replace(/^./, (c) => c.toUpperCase()).slice(0, 40) || 'My game';
+export const nice = (n) => n.replace(/\.(zip|html?|pyw?)$/i, '').replace(/[_-]+/g, ' ').replace(/\s*\(\d+\)$/, '').trim().replace(/^./, (c) => c.toUpperCase()).slice(0, 40) || 'My game';
 let running = false;
 export async function openFiles(files) {
   if (running || !files.length) return; running = true;

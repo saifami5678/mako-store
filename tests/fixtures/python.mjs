@@ -105,3 +105,110 @@ pygame.quit()
 sys.exit()
 `,
 });
+
+// Shapes of program that are hard for browsers without a pause: a class that starts the game, a menu, turtles that glide, asyncio.
+export const dodge = `"""Dodge the falling rocks."""
+import pygame, random, sys
+from pygame.locals import *
+
+class Rock(pygame.sprite.Sprite):
+    def __init__(self, game):
+        super().__init__()
+        self.game = game
+        self.image = pygame.Surface((30, 30)); self.image.fill((200, 80, 80))
+        self.rect = self.image.get_rect(topleft=(random.randint(0, 470), -30))
+    def update(self):
+        self.rect.y += 5
+        if self.rect.y > 500: self.kill()
+
+class Game:
+    def __init__(self):
+        pygame.init()
+        self.screen = pygame.display.set_mode((500, 500)); self.clock = pygame.time.Clock()
+        self.rocks = pygame.sprite.Group(); self.font = pygame.font.Font(None, 40); self.x = 230; self.left = 0; self.frames = 0
+        self.show_title()
+        self.run()
+    def text(self, t, y): s = self.font.render(t, True, (255, 255, 255)); self.screen.blit(s, (250 - s.get_width() // 2, y))
+    def show_title(self):
+        self.screen.fill((20, 30, 60)); self.text("DODGE", 200); pygame.display.flip()
+        pygame.time.wait(300)
+        print("title done")
+    def run(self):
+        self.running = True
+        while self.running:
+            dt = self.clock.tick(60) / 1000
+            self.events(); self.update(dt); self.draw()
+            self.frames += 1
+            if self.frames == 150: self.running = False
+        print("frames", self.frames, "left", self.left > 3, "rocks", len(self.rocks) > 0)
+        self.game_over()
+    def events(self):
+        for event in pygame.event.get():
+            if event.type == QUIT: pygame.quit(); sys.exit()
+            if event.type == KEYDOWN and event.key == K_SPACE: print("space")
+    def update(self, dt):
+        if pygame.key.get_pressed()[K_LEFT]: self.x -= 5; self.left += 1
+        if random.random() < 0.1: self.rocks.add(Rock(self))
+        self.rocks.update()
+    def draw(self):
+        self.screen.fill((20, 30, 60)); self.rocks.draw(self.screen); pygame.draw.rect(self.screen, (255, 206, 43), (self.x, 440, 40, 40)); pygame.display.update()
+    def game_over(self):
+        self.text("GAME OVER", 220); pygame.display.flip(); pygame.time.delay(200); print("over")
+
+if __name__ == "__main__":
+    Game()
+    pygame.quit()
+    print("closed")
+`;
+export const race = `import turtle, random
+class Racer(turtle.Turtle):
+    def __init__(self, colour, y):
+        super().__init__()
+        self.shape("turtle"); self.color(colour); self.penup(); self.speed(6)
+        self.goto(-200, y)
+    def step(self): self.forward(random.randint(5, 30))
+wn = turtle.Screen(); wn.setup(500, 400); wn.title("Race")
+racers = [Racer(c, y) for c, y in (("red", 60), ("green", 0), ("blue", -60))]
+def boost(): racers[0].forward(40); print("boost")
+wn.onkey(boost, "space"); wn.listen()
+winner = None
+while not winner:
+    for r in racers:
+        r.step()
+        if r.xcor() > 200: winner = r; break
+print("winner", winner.color()[0] in ("red", "green", "blue"))
+def tick(): print("timer")
+wn.ontimer(tick, 100)
+turtle.done()
+`;
+export const menu = `import time, random
+def play():
+    best = 0
+    for level in range(1, 3):
+        answer = input(f"Level {level}: type go ")
+        if answer == "go": best += 1
+        time.sleep(0.1)
+    return best
+def rules(): print("Type go.")
+actions = {"1": play, "2": rules}
+total = 0
+while True:
+    print("1 play 2 rules 3 quit")
+    c = input("> ").strip()
+    if c == "3": break
+    r = actions[c]()
+    if r: total += r
+print("total", total, [n for n in range(3)])
+`;
+export const modern = `import asyncio, pygame
+pygame.init(); screen = pygame.display.set_mode((300, 200)); clock = pygame.time.Clock()
+async def main():
+    n = 0
+    while n < 30:
+        for e in pygame.event.get(): pass
+        screen.fill((n * 8, 60, 90)); pygame.display.flip(); clock.tick(60); n += 1
+        await asyncio.sleep(0)
+    print("async done", n)
+asyncio.run(main())
+print("after")
+`;
