@@ -30,7 +30,7 @@ export async function preparePython(sources, step) {
 /** Everything the sealed box needs to run a Python game, laid out next to the game's own files. */
 export async function pythonFiles(app, gameFiles) {
   const core = await Promise.all([...CORE.map((x) => x[0]), ...(app.libs || []).map((l) => l.file)].map((p) => db.get('files', KEY + p))); if (core.some((x) => !x)) throw new Error('Python is missing on this device. Remove the game and add it again.');
-  const mine = await Promise.all(['run.html', 'run.js', '_mako.py', 'turtle.py'].map(async (p) => ({ path: p, type: p.endsWith('.html') ? 'text/html' : p.endsWith('.js') ? 'text/javascript' : 'text/plain', buf: await (await fetch(`js/py/${p}`)).arrayBuffer() })));
+  const mine = await Promise.all(['run.html', 'run.js', '_mako.py', '_turns.py', 'turtle.py'].map(async (p) => ({ path: p, type: p.endsWith('.html') ? 'text/html' : p.endsWith('.js') ? 'text/javascript' : 'text/plain', buf: await (await fetch(`js/py/${p}`)).arrayBuffer() })));
   const job = { main: app.entry, name: app.name, files: gameFiles.map((f) => f.path), libs: (app.libs || []).map((l) => l.name) };
   return [...core, ...mine, { path: 'job.json', type: 'application/json', buf: new TextEncoder().encode(JSON.stringify(job)).buffer }].map((f) => ({ ...f, path: '__py/' + f.path }));
 }

@@ -23,7 +23,7 @@ export const send = (method, path, blob, step) => new Promise((ok, no) => {
   x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch { /* handled below */ } if (x.status < 300) ok(j); else no(Object.assign(new Error(j.error || 'The upload did not finish. Try again.'), { report: j.report, status: x.status })); };
   x.onerror = () => no(new Error('The upload was cut off. Check the connection and try again.')); x.send(blob);
 });
-export async function signIn(kind, body) { const r = await call('POST', `api/${kind}`, body); mem.set(tokenKey(), r.token); state.me = r.me; }
+export async function signIn(kind, body) { const r = await call('POST', `api/${kind}`, body); mem.set(tokenKey(), r.token); state.me = (await call('GET', 'api/me').catch(() => null))?.me || r.me; }
 export async function signOut() { await call('POST', 'api/signout').catch(() => {}); mem.set(tokenKey(), null); state.me = null; }
 export const newToken = (t) => mem.set(tokenKey(), t);
 
@@ -46,7 +46,7 @@ export async function load() {
   for (const url of [...new Set([mem.get('mako.server'), own, config.server].filter(Boolean))]) if (await connect(url)) break;
   mem.set('mako.last', state.server); if (state.server) try {
     const live = await call('GET', 'api/catalog'); state.stats = live.stats; const ids = new Set(live.apps.map((a) => a.id)), gone = new Set(state.server === HOME ? live.removed : []);
-    state.apps = [...live.apps.map(({ trusted, ...a }) => ({ ...a, base: state.server, live: true })), ...fromShelf.filter((a) => !ids.has(a.id) && !gone.has(a.id))];
+    state.apps = [...live.apps.map(({ trusted, saves, ...a }) => ({ ...a, base: state.server, live: true })), ...fromShelf.filter((a) => !ids.has(a.id) && !gone.has(a.id))];
   } catch { state.server = null; }
   return state;
 }

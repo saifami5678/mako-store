@@ -1,0 +1,16 @@
+// The owner's own apps are fetched from their projects. A broken new version must never replace a good one.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync } from 'node:fs'; import { join } from 'node:path'; import { tmpdir } from 'node:os'; import { execFileSync } from 'node:child_process';
+import { notesFrom, packOwn, versionFor } from '../tools/pack-own.mjs';
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+test('change notes keep what tells a player something', () => assert.equal(notesFrom(['new shop prices and prizes', 'Merge branch x', 'commit 1a2b3c4d5e6f', 'wip', 'Update README.md', 'Smoother moves on phones!']), 'New shop prices and prizes.\nSmoother moves on phones!'));
+test('two versions on one day get different names', () => assert.equal(versionFor('2026.12.26', ['2026.12.26', '2026.12.26.2']), '2026.12.26.3'));
+test('new versions come in, unchanged ones are skipped, broken ones are refused', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'mako-own-')), repo = join(root, 'src/game'); for (const d of ['catalog', 'tools', 'src/game']) mkdirSync(join(root, d), { recursive: true });
+  const git = (...a) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a]), save = (html, words) => { writeFileSync(join(repo, 'index.html'), html); git('add', '-A'); git('commit', '-qm', words); };
+  git('init', '-q'); writeFileSync(join(repo, 'icon.png'), PNG); save('<title>1</title>', 'The first version is ready'); writeFileSync(join(root, 'store.config.json'), '{"owner":"me"}'); writeFileSync(join(root, 'tools/own-apps.json'), JSON.stringify([{ id: 'game', repo: 'me/game', name: 'Game', tagline: 't', category: 'games', about: 'a', icon: 'icon.png', shots: [] }, { id: 'later', soon: true, name: 'Later' }]));
+  const head = () => execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD']).toString().trim(), clone = (r, had) => (had === head() ? null : repo), run = () => packOwn({ root, clone, say() {} }), shelf = () => JSON.parse(readFileSync(join(root, 'catalog/catalog.json'))).apps, zips = () => readdirSync(join(root, 'catalog/packages'));
+  assert.deepEqual((await run()).changed, ['Game']); let a = shelf()[0]; assert.equal(a.trusted, true); assert.equal(a.source.commit, head()); assert.equal(a.history.length, 1); assert.ok(existsSync(join(root, a.icon))); assert.equal(shelf()[1].soon, true); assert.deepEqual((await run()).changed, []);
+  save('<title>2</title>', 'more levels and a calmer song'); await run(); a = shelf()[0]; assert.equal(a.history.length, 2); assert.equal(a.history[0].notes, 'More levels and a calmer song.'); assert.match(a.builds.web.version, /\.2$/); assert.equal(zips().length, 1);
+  const good = a.builds.web.sha256; writeFileSync(join(repo, 'virus.exe'), 'MZ'); save('<title>3</title>', 'something went wrong here'); assert.deepEqual(await run(), { changed: [], failed: ['Game'] }); assert.equal(shelf()[0].builds.web.sha256, good); assert.equal(zips().length, 1);
+  assert.deepEqual((await packOwn({ root, clone() { throw new Error('offline'); }, say() {} })).failed, ['Game']); assert.equal(shelf()[0].builds.web.sha256, good);
+});

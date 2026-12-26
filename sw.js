@@ -2,7 +2,7 @@
 // Everything is kept in IndexedDB, because other sites on the same github.io address may clear the normal cache.
 const SHELL = ['./', 'index.html', 'player.html', 'store.config.json', 'manifest.webmanifest', 'css/store.css', 'catalog/catalog.json', 'icons/icon-192.png',
   'fonts/kaku-400.woff2', 'fonts/kaku-500.woff2', 'fonts/kaku-700.woff2', 'shared/rules.js', 'shared/zip.js',
-  'js/py/run.html', 'js/py/_mako.py', 'js/py/turtle.py', ...['app', 'api', 'box', 'db', 'disk', 'install', 'jobs', 'open', 'pages', 'palette', 'parts', 'player', 'publish', 'python', 'saves', 'stats', 'theme', 'ui', 'upload', 'py/run'].map((f) => `js/${f}.js`)];
+  'js/py/run.html', 'js/py/_mako.py', 'js/py/_turns.py', 'js/py/turtle.py', ...['app', 'api', 'box', 'db', 'disk', 'glean', 'install', 'jobs', 'open', 'ownsaves', 'pad', 'pages', 'palette', 'parts', 'player', 'publish', 'python', 'saves', 'stats', 'theme', 'ui', 'upload', 'py/run'].map((f) => `js/${f}.js`)];
 const BASE = new URL('./', location).pathname;
 let dbp;
 const db = () => (dbp ||= new Promise((ok, no) => {

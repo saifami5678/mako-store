@@ -6,10 +6,8 @@
 #text{flex:1;min-height:0;overflow:auto;padding:16px 18px;white-space:pre-wrap;overflow-wrap:anywhere}body.drawing #text{flex:none;max-height:26%;padding:8px 14px;border-top:2px solid #2b4358;font-size:14px}body.drawing #text:not(.used){display:none}
 #text .err{color:#eba7b0}#text .you{color:#9ccfc4}#text form{display:inline}#text input{font:inherit;color:#9ccfc4;background:none;border:0;border-bottom:2px solid #9ccfc4;outline:none;width:min(60%,420px);padding:0 2px}
 #bar{padding:10px 14px;display:flex;gap:14px;align-items:center;font:600 15px system-ui,sans-serif}#bar[hidden]{display:none}button{font:700 15px system-ui,sans-serif;min-height:44px;padding:6px 18px;border:0;border-radius:99px;background:#9ccfc4;color:#10283a;cursor:pointer}
-#pad{display:none;justify-content:space-between;align-items:center;padding:8px 14px 14px;user-select:none;-webkit-user-select:none;touch-action:none}body.touch.drawing #pad{display:flex}#pad div{display:grid;grid-template-columns:repeat(3,54px);gap:4px}#pad button{min-height:50px;padding:0;border-radius:14px;background:#1d3246;color:#e6eef3;touch-action:none}
 </style></head>
 <body><div id="screen" hidden><canvas id="canvas" tabindex="0" width="640" height="480"></canvas></div>
 <div id="text" role="log" aria-label="Program text"></div>
 <div id="bar" role="status">Starting Python…</div>
-<div id="pad" aria-label="Keys"><div><span></span><button data-k="ArrowUp" data-n="38" aria-label="Up">▲</button><span></span><button data-k="ArrowLeft" data-n="37" aria-label="Left">◀</button><button data-k="ArrowDown" data-n="40" aria-label="Down">▼</button><button data-k="ArrowRight" data-n="39" aria-label="Right">▶</button></div><div style="grid-template-columns:96px"><button data-k=" " data-c="Space" data-n="32">Space</button><button data-k="Enter" data-n="13">Enter</button></div></div>
 <script type="module" src="run.js"></script></body></html>

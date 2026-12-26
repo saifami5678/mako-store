@@ -36,7 +36,7 @@ export const pins = () => { try { return (JSON.parse(mem.get('mako.pins')) || []
 export const togglePin = (id) => { const l = pins(), on = !l.includes(id); mem.set('mako.pins', JSON.stringify(on ? [...l, id].slice(-8) : l.filter((x) => x !== id))); dispatchEvent(new Event('mako:pins')); return on; };
 export const library = async () => new Map((await db.all('lib').catch(() => [])).map((x) => [x.id, x]));
 
-const card = (a, have) => h('article', { class: 'card' }, h('a', { class: 'shot', href: `#/app/${a.id}`, tabindex: '-1', 'aria-hidden': 'true' }, a.shots?.[0] ? h('img', { src: pic(a, a.shots[0]), alt: '', loading: 'lazy' }) : tile(a, iconOf(a), 'big')),
+const card = (a, have) => h('article', { class: 'card' }, h('a', { class: 'shot', href: `#/app/${a.id}`, tabindex: '-1', 'aria-hidden': 'true' }, a.shots?.[0] ? h('img', { src: pic(a, a.shots[a.card] || a.shots[0]), alt: '', loading: 'lazy' }) : tile(a, iconOf(a), 'big')),
   h('div', { class: 'under' }, tile(a, iconOf(a)), h('div', { class: 'words' }, h('h3', {}, h('a', { href: `#/app/${a.id}` }, a.name)), h('p', {}, a.tagline)), getButton(a, have)));
 const row = (a, have) => h('article', { class: 'line' }, tile(a, iconOf(a)), h('div', { class: 'words' }, h('h3', {}, h('a', { href: `#/app/${a.id}` }, a.name)), h('p', {}, a.tagline)), h('span', { class: 'cell' }, CATEGORIES[a.category]), h('span', { class: 'cell' }, a.builds.web ? size(a.builds.web.size) : 'Program'), h('span', { class: 'cell' }, rating(a.id) || 'No ratings yet'), getButton(a, have));
 

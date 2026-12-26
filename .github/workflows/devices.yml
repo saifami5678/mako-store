@@ -1,0 +1,76 @@
+name: Real devices
+# Runs the store on a real Windows computer, in Safari on a real Mac, in the iPhone simulator and through the real online link.
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [main, "try-*"]
+    paths: ["js/**", "server/**", "shared/**", "css/**", "tests/**", "*.html", "sw.js", "*.bat", ".github/workflows/devices.yml"]
+permissions: { contents: read }
+concurrency: { group: "devices-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Double-click start-server.bat
+        shell: pwsh
+        run: |
+          Start-Process cmd -ArgumentList '/c', 'start-server.bat > server.log 2>&1 < nul' -WindowStyle Hidden
+          $ok = $null
+          foreach ($i in 1..40) { try { $ok = Invoke-RestMethod http://localhost:8080/api/health; break } catch { Start-Sleep 1 } }
+          Get-Content server.log
+          if ($ok.store -ne 'mako') { throw 'The server did not start.' }
+          if ((Invoke-WebRequest http://localhost:8080/).Content -notmatch 'Mako Store') { throw 'The store page did not open.' }
+      - name: The virus scan of Windows
+        run: node --disable-warning=ExperimentalWarning tests/scan.mjs
+      - name: The tests
+        run: npm test
+  online:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Get the Cloudflare helper
+        run: |
+          curl -fsSL -o cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+          chmod +x cloudflared
+      - name: Send a large game through the online link
+        run: node tests/online.mjs 130
+        env: { CLOUDFLARED: ./cloudflared }
+  safari:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo safaridriver --enable
+      - name: Safari on a Mac
+        run: node --disable-warning=ExperimentalWarning tests/safari.mjs mac
+        env: { SHOTS: shots }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac, path: shots, if-no-files-found: ignore }
+  iphone:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo safaridriver --enable
+      - name: Start an iPhone
+        run: |
+          id=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices,l=Object.entries(d).filter(([k])=>/iOS/.test(k)).sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true})).flatMap(([k,v])=>v.filter(x=>/iPhone/.test(x.name)).map(x=>[k,x.name,x.udid]));const x=l.at(-1);console.error(x.slice(0,2).join(" "));console.log(x[2])')
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b | tail -1
+      - name: Safari on the iPhone
+        run: node --disable-warning=ExperimentalWarning tests/safari.mjs ios
+        env: { SHOTS: shots }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone, path: shots, if-no-files-found: ignore }

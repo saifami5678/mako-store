@@ -1,10 +1,11 @@
 // Publishing an app, and the owner's review desk.
 import { state, call, send, file, authHeaders, privatePic, formLink, reload } from './api.js';
 import { sendBuild, stopUpload } from './upload.js';
-import { h, toast, size, day, tile, ask, sheet, busy } from './ui.js';
+import { h, toast, size, day, tile, ask, sheet, busy, icon } from './ui.js';
 import { CATEGORIES, HIGHEST, PLATFORMS, LIMITS, checkWeb, checkListing, cleanVersion, gb } from '../shared/rules.js';
-import { install } from './install.js';
-import { asZip, zipOf } from './open.js';
+import { install, uninstall, unpack } from './install.js';
+import { glean, letterIcon, picture } from './glean.js';
+import { asZip, nice, zipOf } from './open.js';
 import * as db from './db.js';
 
 const refresh = () => dispatchEvent(new Event('mako:refresh'));
@@ -12,9 +13,9 @@ const cap = (a, extra) => { const c = tile(a, null, extra); privatePic(a.icon).t
 
 /** Makes a picture a sensible size before it is sent. This also removes hidden data such as the place a photo was taken. */
 async function shrink(f, icon) {
-  const img = await createImageBitmap(f).catch(() => { throw new Error('That picture could not be opened. Use PNG, JPG or WebP.'); }), c = document.createElement('canvas'), g = c.getContext('2d');
-  if (icon) { const s = Math.min(img.width, img.height); if (s < 96) throw new Error('The icon is too small. Use at least 96 by 96.'); c.width = c.height = Math.min(512, s); g.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, c.width, c.height); }
-  else { const k = Math.min(1, 1600 / Math.max(img.width, img.height)); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); g.drawImage(img, 0, 0, c.width, c.height); }
+  const drawn = await picture(f), img = { width: drawn.naturalWidth || 512, height: drawn.naturalHeight || 512 }, c = document.createElement('canvas'), g = c.getContext('2d');
+  if (icon) { const s = Math.min(img.width, img.height); if (f.type === 'image/svg+xml') { c.width = c.height = 512; g.drawImage(drawn, 0, 0, 512, 512); } else { if (s < 96) throw new Error('The icon is too small. Use at least 96 by 96.'); c.width = c.height = Math.min(512, s); g.drawImage(drawn, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, c.width, c.height); } }
+  else { const k = Math.min(1, 1600 / Math.max(img.width, img.height)); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); g.drawImage(drawn, 0, 0, c.width, c.height); }
   return new Promise((ok) => c.toBlob(ok, icon ? 'image/png' : 'image/jpeg', 0.86));
 }
 const reportView = (r) => h('div', { class: 'report' }, r.errors?.length ? h('ul', { class: 'bad' }, r.errors.map((x) => h('li', {}, x))) : null, r.warnings?.length ? h('ul', { class: 'warn' }, r.warnings.map((x) => h('li', {}, x))) : null, r.ok && !r.warnings?.length ? h('p', { class: 'good' }, 'No problems found.') : null, r.scan?.clean ? h('p', { class: 'good' }, `${r.scan.by[0].toUpperCase() + r.scan.by.slice(1)} found nothing dangerous.`) : null);
@@ -41,26 +42,43 @@ export async function editPage(id, from) {
   const a = id === 'new' ? null : (await call('GET', 'api/mine')).apps.find((x) => x.id === id); if (id !== 'new' && (!a || a.waiting)) { location.hash = '#/publish'; return []; }
   const f = { name: h('input', { maxlength: 40, required: true, value: a?.name || '' }), tagline: h('input', { maxlength: 90, required: true, value: a?.tagline || '' }), about: h('textarea', { rows: 7, maxlength: 4000, required: true }), category: h('select', {}, Object.entries(CATEGORIES).map(([k, v]) => h('option', { value: k, selected: k === a?.category }, v))), internet: h('input', { type: 'checkbox', checked: !!a?.internet }), rights: h('input', { type: 'checkbox' }), notes: h('textarea', { rows: 3, maxlength: 1000, placeholder: 'For example: new levels, fewer bugs' }), version: h('input', { maxlength: 20, value: '', placeholder: a?.files[0] ? `Now ${a.files[0].version}` : '1.0' }) }; f.about.value = a?.about || '';
   const local = !a && from ? await db.get('lib', from) : null; if (local) f.name.value = local.name; f.internet.checked ||= !!local?.internet;
-  let iconBlob = null, shotBlobs = null; const picked = local ? { web: await zipOf(local) } : {}, preview = a ? cap(a, 'big') : tile(null, null, 'big'), shotRow = h('div', { class: 'thumbs' });
-  if (a?.shots) for (const s of a.shots) privatePic(s).then((u) => u && !shotBlobs && shotRow.append(h('img', { src: u, alt: '' })));
-  const pickIcon = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', onchange: async (e) => { const x = e.target.files[0]; if (!x) return; try { iconBlob = await shrink(x, true); preview.replaceChildren(h('img', { src: URL.createObjectURL(iconBlob), alt: '' })); } catch (err) { toast(err.message); e.target.value = ''; } } });
-  const pickShots = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', multiple: true, onchange: async (e) => { const list = [...e.target.files].slice(0, LIMITS.shots); if (!list.length) return; try { shotBlobs = await Promise.all(list.map((x) => shrink(x))); shotRow.replaceChildren(...shotBlobs.map((b) => h('img', { src: URL.createObjectURL(b), alt: '' }))); } catch (err) { toast(err.message); } } });
+  let iconBlob = null, iconOwn = false, pics = [], newPics = false; const picked = local ? { web: await zipOf(local) } : {}, preview = a ? cap(a, 'big') : tile(null, null, 'big'), shotRow = h('div', { class: 'thumbs' });
+  const setIcon = (b) => { iconBlob = b; preview.replaceChildren(h('img', { src: URL.createObjectURL(b), alt: '' })); };
+  const drawPics = () => shotRow.replaceChildren(...pics.map((x, i) => h('span', { class: 'apic' }, h('img', { src: x.url, alt: `Screenshot ${i + 1}` }), h('button', { type: 'button', 'aria-label': `Remove screenshot ${i + 1}`, onclick: () => { pics.splice(i, 1); newPics = true; drawPics(); } }, icon('shut')))));
+  const addPics = async (list) => { const room = LIMITS.shots - pics.length; if (list.length > room) toast(`Up to ${LIMITS.shots} screenshots.`); for (const x of list.slice(0, room)) { const blob = await shrink(x); pics.push({ blob, url: URL.createObjectURL(blob) }); newPics = true; } drawPics(); };
+  if (a?.shots) Promise.all(a.shots.map(privatePic)).then((l) => { pics.unshift(...l.filter(Boolean).map((url) => ({ url }))); drawPics(); });
+  // Pictures taken with "Take a picture" while the game was open.
+  const taken = new Set(), collect = async (id) => { const keys = await db.keys('files', db.under(`${id}\nshots\n`)), fresh = keys.filter((k) => !taken.has(k)); for (const k of fresh) { taken.add(k); const r = await db.get('files', k); await addPics([r.blob || new Blob([r.buf], { type: r.type })]); } return fresh.length; };
+  // What the game's own files say about it goes into the empty parts of the form.
+  const told = h('p', { class: 'good', role: 'status', hidden: true }), fill = async (zip, filename) => {
+    if (a) return; const g = await glean(zip).catch(() => null); if (!g) return; const got = []; if (!g.name && filename && !/^(game|main|index|dist|build|www)\b/i.test(filename)) g.name = nice(filename); for (const [k, word] of [['name', 'the name'], ['tagline', 'one line about it'], ['about', 'the description']]) if (g[k] && !f[k].value.trim()) { f[k].value = g[k]; got.push(word); }
+    if (!iconOwn) { if (g.icon) try { setIcon(await shrink(g.icon, true)); gotIcon = true; got.push('the icon'); } catch { /* not usable */ } if (!iconBlob || !g.icon) gotIcon = false, setIcon(await letterIcon(f.name.value || 'A', f.category.value)); }
+    told.textContent = got.length ? `Filled in from your game: ${got.join(', ').replace(/, ([^,]*)$/, ' and $1')}. Change anything you like.` : ''; told.hidden = !got.length;
+  };
+  const tryNew = h('button', { type: 'button', class: 'btn quiet', hidden: !picked.web, onclick: () => busy(tryNew, 'Getting it ready…', async () => {
+    const id = 'try-new'; if (tried !== picked.web) { await uninstall(id); await unpack(picked.web, { id, name: f.name.value || 'My game', category: f.category.value, version: '1', trusted: false, internet: f.internet.checked, icon: null, trial: true }); tried = picked.web; }
+    const d = h('dialog', { class: 'trybox', 'aria-label': 'Try your game' }, h('div', { class: 'row' }, h('p', { class: 'note' }, 'Play, and press “Take a picture” at good moments.'), h('button', { type: 'button', class: 'btn', onclick: () => d.close() }, 'Done')), h('iframe', { src: `player.html?id=${id}`, title: 'Your game', allow: 'fullscreen; autoplay; gamepad; accelerometer; gyroscope; display-capture' }));
+    const hear = (e) => { if (e.origin === location.origin && e.data?.mako === 'shots') collect(id); }; addEventListener('message', hear); d.addEventListener('close', () => { removeEventListener('message', hear); d.remove(); collect(id); }); document.body.append(d); d.showModal();
+  }) }, 'Try it and take pictures'); let tried = null;
+  const pickIcon = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', onchange: async (e) => { const x = e.target.files[0]; if (!x) return; try { setIcon(await shrink(x, true)); iconOwn = true; } catch (err) { toast(err.message); e.target.value = ''; } } });
+  const pickShots = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', multiple: true, onchange: async (e) => { const list = [...e.target.files]; e.target.value = ''; try { await addPics(list); } catch (err) { toast(err.message); } } });
+  f.name.addEventListener('change', async () => { if (!a && iconBlob && !iconOwn && !gotIcon) setIcon(await letterIcon(f.name.value || 'A', f.category.value)); }); f.category.addEventListener('change', async () => { if (!a && iconBlob && !iconOwn && !gotIcon) setIcon(await letterIcon(f.name.value || 'A', f.category.value)); }); let gotIcon = false;
   const platform = (k) => {
     const now = a?.files.find((x) => x.platform === k), out = h('div', {}, now ? h('p', { class: 'note' }, `Now: ${now.filename}, version ${now.version}, ${size(now.size)}`) : k === 'web' && local ? h('p', { class: 'good' }, `${local.name} from your library is added.`) : null);
     return h('div', { class: 'pfile' }, h('label', {}, PLATFORMS[k].name, h('span', { class: 'note' }, `${PLATFORMS[k].hint}, up to ${gb((state.limits || LIMITS)[k === 'web' ? 'webZip' : 'native'])}`), h('input', { type: 'file', accept: PLATFORMS[k].files, onchange: async (e) => {
       const x = e.target.files[0]; delete picked[k]; out.replaceChildren(); if (!x) return; const max = (state.limits || LIMITS)[k === 'web' ? 'webZip' : 'native']; if (x.size > max) { out.replaceChildren(h('p', { class: 'bad' }, `This file is ${gb(x.size)}. The limit is ${gb(max)}.`)); e.target.value = ''; return; } if (k !== 'web') { picked[k] = x; out.replaceChildren(h('p', { class: 'note' }, size(x.size))); return; }
-      out.replaceChildren(h('p', { class: 'note' }, 'Checking the file…')); try { const z = await asZip([x]), r = await checkWeb(z, { quick: true, limits: state.limits || LIMITS }); out.replaceChildren(reportView(r)); if (r.ok) picked.web = z; else e.target.value = ''; } catch (err) { out.replaceChildren(h('p', { class: 'bad' }, err.message)); }
+      out.replaceChildren(h('p', { class: 'note' }, 'Checking the file…')); try { const z = await asZip([x]), r = await checkWeb(z, { quick: true, limits: state.limits || LIMITS }); out.replaceChildren(reportView(r)); tryNew.hidden = !r.ok; if (r.ok) { picked.web = z; if (r.hosts.length && r.kind === 'web' && !a) f.internet.checked = true; await fill(z, x.name); } else e.target.value = ''; } catch (err) { out.replaceChildren(h('p', { class: 'bad' }, err.message)); }
     } })), out);
   };
   const sending = h('div', { class: 'panel sending', hidden: true }), go = h('button', { class: 'btn big', type: 'submit' }, 'Send for checking'), bar = h('p', { class: 'note', role: 'status' });
   const form = h('form', { class: 'editor', onsubmit: (e) => { e.preventDefault(); busy(go, 'Sending…', async () => {
     const words = { name: f.name.value, tagline: f.tagline.value, about: f.about.value, category: f.category.value, internet: f.internet.checked }, { errors } = checkListing(words); if (errors.length) throw new Error(errors[0]);
-    if (!a?.icon && !iconBlob) throw new Error('Add an icon.'); if (!a?.files.length && !Object.keys(picked).length) throw new Error('Add at least one file.');
+    if (!a?.icon && !iconBlob) setIcon(await letterIcon(words.name, words.category)); if (!a?.files.length && !Object.keys(picked).length) throw new Error('Add at least one file.');
     const version = cleanVersion(f.version.value || '1.0'); if (Object.keys(picked).length && !version) throw new Error('Write the version like 1.0.'); if (Object.keys(picked).length && a?.files.length && !f.version.value.trim()) throw new Error('Give the new file a new version number.');
     if (!f.rights.checked) throw new Error('Confirm that you made it or are allowed to share it.');
     const appId = a?.id || made || (made = (await call('POST', 'api/apps', words)).id); await call('PATCH', `api/apps/${appId}`, words);
     if (iconBlob) { bar.textContent = 'Sending the icon…'; await send('PUT', `api/apps/${appId}/icon`, iconBlob); }
-    if (shotBlobs) { bar.textContent = 'Sending the screenshots…'; await call('DELETE', `api/apps/${appId}/shots`); for (const s of shotBlobs) await send('POST', `api/apps/${appId}/shots`, s); }
+    if (newPics) { bar.textContent = 'Sending the screenshots…'; const all = []; for (const x of pics) all.push(x.blob || await (await fetch(x.url)).blob()); await call('DELETE', `api/apps/${appId}/shots`); for (const s of all) await send('POST', `api/apps/${appId}/shots`, s); newPics = false; }
     bar.textContent = ''; for (const [k, x] of Object.entries(picked)) {
       const ctl = {}, fill = h('span', {}), note = h('p', { class: 'note', role: 'status' }), hold = h('button', { type: 'button', class: 'btn quiet slim', onclick: () => { ctl.paused = !ctl.paused; if (!ctl.paused) ctl.wake?.(); hold.textContent = ctl.paused ? 'Resume' : 'Pause'; if (ctl.paused) note.textContent = 'Paused. You can also close the store and choose the same file again later.'; } }, 'Pause'), stop = h('button', { type: 'button', class: 'link', onclick: () => stopUpload(ctl) }, 'Stop');
       sending.replaceChildren(h('h3', {}, `Sending ${x.name}`), h('div', { class: 'bar' }, fill), note, h('div', { class: 'row' }, hold, stop)); sending.hidden = false;
@@ -71,11 +89,13 @@ export async function editPage(id, from) {
     await call('POST', `api/apps/${appId}/submit`, { rights: true }); toast('Sent. The store owner will check it.'); location.hash = '#/publish';
   }).finally(() => { bar.textContent = ''; }); } },
   h('h1', {}, a ? `Update ${a.name}` : 'Add an app'), a?.note ? h('blockquote', {}, a.note) : null,
-  h('fieldset', {}, h('legend', {}, 'The page'), h('label', {}, 'Name', f.name), h('label', {}, 'One line about it', f.tagline), h('label', {}, 'Description', f.about), h('label', {}, 'Category', f.category)),
-  h('fieldset', {}, h('legend', {}, 'Pictures'), h('div', { class: 'iconpick' }, preview, h('label', {}, 'Icon', h('span', { class: 'note' }, 'Square, 512 by 512 is best'), pickIcon)), h('label', {}, 'Screenshots', h('span', { class: 'note' }, `Up to ${LIMITS.shots}`), pickShots), shotRow),
-  h('fieldset', {}, h('legend', {}, 'Files'), platform('web'), h('details', {}, h('summary', {}, 'Add programs for Windows, Android, Mac or Linux'), ['windows', 'android', 'mac', 'linux'].map(platform)), h('label', {}, 'Version of the new file', f.version), a?.live ? h('label', {}, 'What is new', f.notes) : null, h('label', { class: 'tick' }, f.internet, h('span', {}, 'It needs the internet', h('span', { class: 'note' }, 'For example online play. Leave this off if it works alone. People see it on the page.')))),
+  ...((parts) => (a ? [parts.page, parts.pictures, parts.files] : [parts.files, parts.page, parts.pictures]))({
+    page: h('fieldset', {}, h('legend', {}, 'The page'), h('label', {}, 'Name', f.name), h('label', {}, 'One line about it', f.tagline), h('label', {}, 'Description', f.about), h('label', {}, 'Category', f.category)),
+    pictures: h('fieldset', {}, h('legend', {}, 'Pictures'), h('div', { class: 'iconpick' }, preview, h('label', {}, 'Icon', h('span', { class: 'note' }, 'Square, 512 by 512 is best'), pickIcon)), h('label', {}, 'Screenshots', h('span', { class: 'note' }, `Up to ${LIMITS.shots}. The first one is the large picture on your page.`), pickShots), tryNew, shotRow),
+    files: h('fieldset', {}, h('legend', {}, a ? 'Files' : 'Your game'), a ? null : h('p', { class: 'note' }, 'Start here. The store reads the file and fills in what it finds.'), platform('web'), told, h('details', {}, h('summary', {}, 'Add programs for Windows, Android, Mac or Linux'), ['windows', 'android', 'mac', 'linux'].map(platform)), h('label', {}, 'Version of the new file', f.version), a?.live ? h('label', {}, 'What is new', f.notes) : null, h('label', { class: 'tick' }, f.internet, h('span', {}, 'It needs the internet', h('span', { class: 'note' }, 'For example online play. Leave this off if it works alone. People see it on the page.')))),
+  }),
   h('label', { class: 'tick' }, f.rights, h('span', {}, 'I made this, or I am allowed to share everything in it')), h('div', { class: 'row' }, go, h('a', { class: 'btn quiet', href: '#/publish' }, 'Cancel')), sending, bar);
-  let made = null; return [form];
+  let made = null; if (local) { fill(picked.web); collect(from); } return [form];
 }
 
 /** The owner decides how much people may send. */
@@ -83,6 +103,15 @@ function limitsForm(d) {
   const pick = (k, list) => { const l = [...new Set([...list, d.limits[k]])].filter((n) => n <= HIGHEST[k]).sort((a, b) => a - b); return h('select', { name: k }, l.map((n) => h('option', { value: String(n), selected: n === d.limits[k] }, gb(n)))); };
   const f = { webZip: pick('webZip', [200e6, 500e6, 1e9, 2e9, 3e9, 3.9e9]), native: pick('native', [1e9, 2e9, 5e9, 10e9, 20e9, 50e9, 100e9]), perPerson: pick('perPerson', [5e9, 10e9, 30e9, 100e9, 300e9, 1000e9]) }, go = h('button', { type: 'button', class: 'btn', onclick: () => busy(go, 'Saving…', async () => { state.limits = (await call('PUT', 'api/desk/settings', Object.fromEntries(Object.entries(f).map(([k, x]) => [k, +x.value])))).limits; toast('The new limits are in use.'); }) }, 'Save limits');
   return h('section', { class: 'narrow' }, h('h2', {}, 'Upload limits'), h('p', { class: 'note' }, `This computer has ${gb(d.free)} free. The server always leaves ${gb(d.limits.keepFree)} of it alone.`), h('label', {}, 'One web or Python game', f.webZip), h('label', {}, 'One program', f.native), h('label', {}, 'Everything from one account', f.perPerson), go);
+}
+/** Everyone with an account. */
+function people(d) {
+  const list = h('ul', { class: 'mine people' }), find = h('input', { type: 'search', placeholder: 'Find a name', 'aria-label': 'Find a name', oninput: () => paint() });
+  const job = (u, what) => call('POST', `api/desk/people/${u.id}/${what}`);
+  const paint = () => { const q = find.value.trim().toLowerCase(), l = d.people.filter((u) => u.name.toLowerCase().includes(q)); list.replaceChildren(...l.slice(0, 40).map((u) => h('li', {}, h('span', { class: 'face small', 'aria-hidden': 'true' }, u.name[0].toUpperCase()), h('div', {}, h('h3', {}, u.name), h('p', { class: `note ${u.blocked ? 'bad' : ''}` }, [u.role === 'owner' ? 'You' : u.blocked ? 'Blocked' : `Since ${day(u.created)}`, u.apps ? `${u.apps} app${u.apps > 1 ? 's' : ''}, ${size(u.used)}` : null].filter(Boolean).join(', ')),
+    u.role === 'owner' ? null : h('div', { class: 'row' }, u.blocked ? null : h('button', { type: 'button', class: 'link', onclick: async (e) => busy(e.currentTarget, 'One moment…', async () => { const { code } = await job(u, 'code'); const s = sheet(`A code for ${u.name}`, h('p', {}, 'Give this code to them yourself, for example in person or by message. It lets them choose a new password once, in the next 24 hours.'), h('p', { class: 'code' }, code), h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn', onclick: () => navigator.clipboard.writeText(code).then(() => toast('The code is copied.')) }, 'Copy'), h('button', { type: 'button', class: 'btn quiet', onclick: () => s.close() }, 'Close'))); }) }, 'Forgot password'),
+      h('button', { type: 'button', class: 'link', onclick: async () => { if (!u.blocked && !await ask(`Block ${u.name}?`, 'They are signed out and cannot sign in, upload or write reviews. Apps of theirs that are in the store stay until you take them down.', 'Block')) return; try { await job(u, u.blocked ? 'allow' : 'block'); u.blocked = u.blocked ? 0 : 1; paint(); } catch (e) { toast(e.message); } } }, u.blocked ? 'Allow again' : 'Block')))))); if (!l.length) list.append(h('li', {}, h('p', { class: 'empty' }, 'No account has that name.'))); }; paint();
+  return h('section', {}, h('h2', {}, `People (${d.people.length})`), d.people.length > 8 ? find : null, list);
 }
 export async function deskPage() {
   if (state.me?.role !== 'owner') { location.hash = '#/account'; return []; } const d = await call('GET', 'api/desk');
@@ -98,6 +127,6 @@ export async function deskPage() {
   return [h('h1', {}, 'Review desk'), h('section', {}, h('h2', {}, `Waiting for you (${d.waiting.length})`), d.waiting.length ? h('ul', { class: 'cases' }, d.waiting.map(waiting)) : h('p', { class: 'empty' }, 'Nothing is waiting.')),
     h('section', {}, h('h2', {}, `Reports (${d.reports.length})`), d.reports.length ? h('ul', { class: 'mine' }, d.reports.map((r) => h('li', {}, h('div', {}, h('h3', {}, h('a', { href: `#/app/${r.app}` }, r.app)), h('p', { class: 'status bad' }, why[r.reason]), r.text ? h('blockquote', {}, r.text) : null, h('p', { class: 'note' }, day(r.created)), h('button', { class: 'btn quiet', type: 'button', onclick: async () => { await call('POST', `api/desk/reports/${r.id}/close`); refresh(); } }, 'Mark as done'))))) : h('p', { class: 'empty' }, 'No reports.')),
     h('section', {}, h('h2', {}, 'Uploaded apps in the store'), d.live.length ? h('ul', { class: 'mine' }, d.live.map((a) => h('li', {}, cap(a), h('div', {}, h('h3', {}, a.name), h('p', { class: 'note' }, `By ${a.developer}. ${stateText(a)}.`), a.state === 'removed' ? h('button', { class: 'btn quiet', type: 'button', onclick: () => act(a.id, 'restore') }, 'Put back') : h('button', { class: 'btn quiet', type: 'button', onclick: () => withNote(`Take down ${a.name}?`, 'Reason, shown to the person who made it', 'Take down', (note) => act(a.id, 'remove', { note })) }, 'Take down'))))) : h('p', { class: 'empty' }, 'None yet.')),
-    limitsForm(d), h('section', {}, h('h2', {}, 'Your own apps'), h('div', { class: 'row' }, state.apps.filter((x) => x.trusted && !x.soon).map((x) => h('a', { class: 'btn quiet', href: `#/publish/${x.id}/stats` }, `${x.name} numbers`)))),
-    h('section', { class: 'narrow' }, h('h2', {}, 'Keep them online'), h('p', {}, 'Apps on this server are only there while it is on. Copy the approved ones to the GitHub folder and push it, and they stay in the store day and night.'), exp)];
+    people(d), limitsForm(d), h('section', {}, h('h2', {}, 'Your own apps'), h('div', { class: 'row' }, state.apps.filter((x) => x.trusted && !x.soon).map((x) => h('a', { class: 'btn quiet', href: `#/publish/${x.id}/stats` }, `${x.name} numbers`)))),
+    h('section', { class: 'narrow' }, h('h2', {}, 'Keep them online'), h('p', {}, 'Apps on this server are only there while it is on. Copy the approved ones to the GitHub folder and push it, and they stay in the store day and night.'), exp), h('section', { class: 'narrow' }, h('h2', {}, 'Backups'), h('p', { class: 'note' }, d.backup ? `Accounts, ratings and saves were last copied on ${day(d.backup + 'T12:00')}. This happens every day the server is on, and the last seven copies are kept in server/data/backups.` : 'The first copy is made when the server has been on for a moment.'))];
 }

@@ -1,0 +1,34 @@
+name: My apps
+# Looks four times a day whether the owner's own apps changed on GitHub, and puts the new versions in the store.
+# To do it at once: open this page under Actions and press "Run workflow".
+on:
+  schedule: [{ cron: "17 1,7,13,19 * * *" }]
+  workflow_dispatch: {}
+permissions: {}
+concurrency: { group: uploads, cancel-in-progress: false }
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: write, pages: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Fetch the newest versions
+        id: pack
+        continue-on-error: true
+        run: node tools/pack-own.mjs --github
+      - name: Save them to the store
+        run: |
+          git config user.name "Mako Store"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add catalog
+          if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi
+          git commit -m "Newest versions of the owner's apps"
+          git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - name: Say so if one could not be taken
+        if: steps.pack.outcome == 'failure'
+        run: exit 1

@@ -12,7 +12,7 @@
   addEventListener('unhandledrejection', (e) => out.postMessage({ mako: 'error', text: String(e.reason?.message || e.reason) }, '*'));
   out.postMessage({ mako: 'ready' }, '*');
 
-  async function start({ files, entry, saves, internet, own: trusted }) {
+  async function start({ files, entry, saves, internet, own: trusted, pictures }) {
     // Big files arrive as Blobs, which cost no memory. Only text has to be read before the game starts.
     await Promise.all(files.map(async (f) => { if (f.blob && /\.(html?|css|m?js)$/i.test(f.path)) f.buf = await f.blob.arrayBuffer(); }));
     if (!internet) for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection']) try { delete window[k]; window[k] = undefined; } catch { /* not there */ }
@@ -67,6 +67,16 @@
     for (const k of ['pushState', 'replaceState']) { const f = history[k]; history[k] = function (...a) { try { f.apply(this, a.slice(0, 2)); } catch { /* not allowed here */ } }; }
     window.open = (u) => { if (u) out.postMessage({ mako: 'link', url: String(u) }, '*'); return null; };
 
+    /* What the player can do from outside: press keys for the on-screen buttons, and take a picture for the store page. */
+    const uses = {}, note = (k) => { if (!uses[k]) { uses[k] = true; setTimeout(() => out.postMessage({ mako: 'uses', uses }, '*')); } }, kindOf = (t) => (/^key/.test(t) ? 'keys' : /^(touch|pointerdown|pointermove)/.test(t) ? 'touch' : null);
+    const listen = EventTarget.prototype.addEventListener; EventTarget.prototype.addEventListener = function (t, ...r) { const k = kindOf(String(t)); if (k) note(k); return listen.call(this, t, ...r); };
+    for (const C of [Window, Document, HTMLElement]) for (const k of ['onkeydown', 'onkeyup', 'onkeypress', 'ontouchstart', 'onpointerdown']) { const at = C === Window ? window : C.prototype, d = Object.getOwnPropertyDescriptor(at, k); if (d?.set && d.configurable) Object.defineProperty(at, k, { ...d, set(v) { if (v) note(kindOf(k.slice(2))); d.set.call(this, v); } }); }
+    const pads = navigator.getGamepads?.bind(navigator); if (pads) fix(navigator, 'getGamepads', { writable: true, value: () => { note('pad'); return pads(); } });   // writable: pygame switches it off itself where Safari refuses it
+    if (pictures) { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, o, ...r) { return g.call(this, k, /^(experimental-)?webgl/.test(k) ? { ...o, preserveDrawingBuffer: true } : o, ...r); }; }
+    const press = ({ key, code, n, down }) => { const at = document.activeElement || document.body || document, make = (t, x = {}) => new KeyboardEvent(t, { key, code, keyCode: n, which: n, bubbles: true, cancelable: true, composed: true, view: window, ...x }); const go = at.dispatchEvent(make(down ? 'keydown' : 'keyup')); if (down && go && (key.length === 1 || key === 'Enter')) at.dispatchEvent(make('keypress', { charCode: key === 'Enter' ? 13 : key.charCodeAt(0) })); };
+    const picture = () => { let best = null, area = 0; for (const c of document.querySelectorAll('canvas')) { const r = c.getBoundingClientRect(), a = r.width * r.height; if (a > area && c.width > 50) { best = c; area = a; } } if (!best || area < innerWidth * innerHeight * 0.3) { out.postMessage({ mako: 'picture' }, '*'); return; } requestAnimationFrame(() => setTimeout(() => { try { best.toBlob((blob) => out.postMessage({ mako: 'picture', blob }, '*')); } catch { out.postMessage({ mako: 'picture' }, '*'); } })); };
+    const orders = (e) => { if (e.source !== out || !e.data?.mako) return; e.stopImmediatePropagation(); if (e.data.mako === 'key') press(e.data); else if (e.data.mako === 'snap') picture(); };
+
     /* Loading files from code. */
     const swap = (v) => { const p = find(v); return p ? urlOf(p) : v; };
     const realFetch = window.fetch.bind(window);
@@ -111,7 +121,7 @@
     if (modules) { const s = doc.createElement('script'); s.type = 'importmap'; s.textContent = importMap(own).replace(/</g, '\\u003c'); doc.head.prepend(s); }
     const b = doc.createElement('base'); b.href = folder(entry); doc.head.prepend(b);
     const html = (doc.doctype ? '<!doctype html>' : '') + doc.documentElement.outerHTML;
-    document.open();
+    document.open(); listen.call(window, 'message', orders);
     addEventListener('pagehide', () => { if (timer) send(); });
     addEventListener('error', (e) => { if (e.message) out.postMessage({ mako: 'error', text: `${e.message} (line ${e.lineno})` }, '*'); });
     document.addEventListener('click', (e) => {

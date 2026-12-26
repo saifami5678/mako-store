@@ -1,6 +1,6 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, statSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -130,6 +130,17 @@ test('saves follow an account, and never overwrite a newer one by accident', asy
 test('makers see their numbers and can reply to reviews, others cannot', async () => {
   await call('POST', '/api/apps/bubble-hop/installed', {}); assert.equal((await call('GET', '/api/apps/bubble-hop/stats', null, other)).status, 403); const s1 = await call('GET', '/api/apps/bubble-hop/stats', null, dev); assert.equal(s1.days.length, 30); assert.equal(s1.days.at(-1).installs, 1); assert.deepEqual(s1.stars, [0, 0, 0, 1, 0]);
   const key = (await call('GET', '/api/apps/bubble-hop/reviews', null, dev)).reviews[0].key; assert.equal((await call('PUT', `/api/apps/bubble-hop/reply/${key}`, { text: 'x' }, other)).status, 403); await call('PUT', `/api/apps/bubble-hop/reply/${key}`, { text: 'Thank you' }, dev); assert.equal((await call('GET', '/api/apps/bubble-hop/reviews')).reviews[0].reply, 'Thank you'); assert.equal((await call('GET', '/api/apps/sbs-cycle/stats', null, owner)).status, 200);
+});
+test('the owner sees who has an account, helps with a lost password once, and can block someone', async () => {
+  const mika = (await call('POST', '/api/signup', { name: 'Mika', password: 'first-password' })).token; assert.equal((await call('POST', '/api/desk/people/1/code', {}, mika)).status, 403);
+  const all = (await call('GET', '/api/desk', null, owner)).people, u = all.find((x) => x.name === 'Mika'), me = all.find((x) => x.role === 'owner'); assert.ok(u && !('pass' in u)); assert.equal((await call('POST', `/api/desk/people/${me.id}/block`, {}, owner)).status, 409);
+  const { code } = await call('POST', `/api/desk/people/${u.id}/code`, {}, owner); assert.match(code, /^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/); const reset = (c, password = 'second-password') => call('POST', '/api/reset', { name: 'mika', code: c, password });
+  assert.equal((await reset('aaaa-bbbb-cccc')).status, 403); assert.equal((await reset(code, 'short')).status, 400); const r = await reset(code.toUpperCase().replace(/-/g, ' ')); assert.equal(r.me.name, 'Mika'); assert.equal((await call('GET', '/api/me', null, mika)).me, null); assert.equal((await reset(code)).status, 403);
+  assert.equal((await call('GET', '/api/me', null, r.token)).me.name, 'Mika'); await call('POST', `/api/desk/people/${u.id}/block`, {}, owner); assert.equal((await call('GET', '/api/me', null, r.token)).me, null); assert.equal((await call('POST', '/api/signin', { name: 'Mika', password: 'second-password' })).status, 401); await call('POST', `/api/desk/people/${u.id}/allow`, {}, owner); assert.equal((await call('POST', '/api/signin', { name: 'Mika', password: 'second-password' })).status, 200);
+});
+test('the owner is told how much is waiting, and everything is copied once a day', async () => {
+  await call('POST', '/api/apps/sbs-cycle/report', { reason: 'broken', text: '' }); assert.ok((await call('GET', '/api/me', null, owner)).me.todo >= 1); assert.equal((await call('GET', '/api/me', null, dev)).me.todo, 0);
+  const l = readdirSync(join(root, 'server/data/backups')); assert.equal(l.length, 1); assert.match(l[0], /^store-\d{4}-\d\d-\d\d\.db$/); assert.match((await call('GET', '/api/desk', null, owner)).backup, /^\d{4}-/);
 });
 test('games over 90 MB are cut into parts for GitHub and fit together again', async () => {
   const d = mkdtempSync(join(tmpdir(), 'mako-s-')), f = join(d, 'g.zip'), data = randomBytes(100e6); writeFileSync(f, data); const r = putPackage(d, f, 'big-web', '.zip'); assert.equal(r.parts.length, 3); assert.ok(r.parts.every((p) => statSync(join(d, p)).size <= 48e6)); assert.deepEqual(Buffer.concat(r.parts.map((p) => readFileSync(join(d, p)))), data); assert.equal(r.pieces.length, 7);
