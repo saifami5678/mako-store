@@ -12,6 +12,8 @@ export const put = (s, k, v) => tx(s, 'readwrite', (o) => { o.put(v, k); });
 export const del = (s, k) => tx(s, 'readwrite', (o) => { o.delete(k); });
 export const all = (s, range) => tx(s, 'readonly', (o) => o.getAll(range));
 export const putMany = (s, pairs) => tx(s, 'readwrite', (o) => { for (const [k, v] of pairs) o.put(v, k); });
+/** Changes one entry in a single step, so two changes at the same moment cannot undo each other. */
+export const update = (s, k, fn) => tx(s, 'readwrite', (o) => { const r = o.get(k); r.onsuccess = () => { if (r.result) o.put(fn(r.result), k); }; });
 export const under = (prefix) => IDBKeyRange.bound(prefix, prefix + '\uffff');
 export const keys = (s, range) => tx(s, 'readonly', (o) => o.getAllKeys(range));
 export const delRange = (s, range) => tx(s, 'readwrite', (o) => { o.delete(range); });

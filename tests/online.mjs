@@ -1,4 +1,4 @@
-// Goes through the real online link: starts the server with its Cloudflare address and sends a game larger than Cloudflare's 100 MB limit through it.
+// Goes through the real online link: starts the server with its Cloudflare address and sends a large game through it.
 //   node tests/online.mjs [MB]     (needs cloudflared)
 import assert from 'node:assert/strict'; import { spawn } from 'node:child_process'; import { createHash, randomBytes } from 'node:crypto'; import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join, dirname } from 'node:path'; import { fileURLToPath } from 'node:url'; import { makeZip } from '../shared/zip.js'; import '../server/checks.mjs';
 const MB = Number(process.argv[2] || 130), root = join(dirname(fileURLToPath(import.meta.url)), '..'), wait = (n) => new Promise((k) => setTimeout(k, n)), dataDir = mkdtempSync(join(tmpdir(), 'mako-net-'));

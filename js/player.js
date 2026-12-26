@@ -26,8 +26,8 @@ if (parent !== window) document.querySelector('.pback').hidden = true;   // open
 if (!app) say(h('p', {}, 'This app is not installed on this device.'), h('a', { class: 'btn', href: './' }, 'Find it in the store'));
 else {
   document.title = app.name; document.getElementById('title').textContent = app.name;
-  db.put('lib', id, { ...app, opened: Date.now() });
-  setInterval(async () => { if (document.hidden) return; const x = await db.get('lib', id); if (x) db.put('lib', id, { ...x, time: (x.time || 0) + 15 }); }, 15e3);   // time played, shown in the library
+  db.update('lib', id, (x) => ({ ...x, opened: Date.now() }));
+  setInterval(() => { if (!document.hidden) db.update('lib', id, (x) => ({ ...x, time: (x.time || 0) + 15 })); }, 15e3);   // time played, shown in the library
   if (app.trial) document.querySelector('.pback').href = './#/' + (new URLSearchParams(location.search).get('from') || 'publish');
   const frame = h('iframe', { title: app.name, allow: `fullscreen; autoplay; gamepad; accelerometer; gyroscope${app.trusted ? '; camera; microphone; clipboard-write; screen-wake-lock' : ''}` });
   // The background helper (sw.js) hands the owner's apps their files. Some browsers block it, so they can also run from memory, like uploads do.
@@ -45,7 +45,7 @@ else {
     let saving = Promise.resolve(); const problems = [], tell = (d, move) => frame.contentWindow?.postMessage(d, '*', move);
     // Buttons on the screen: shown by themselves on a phone when a game listens to keys and not to touch. The choice is remembered.
     const finger = matchMedia('(pointer: coarse)').matches, padButton = document.getElementById('padon'), uses = {}; let pad = null, choice = app.pad?.on;
-    const remember = async (x) => { const l = await db.get('lib', id); if (l) await db.put('lib', id, { ...l, pad: { ...l.pad, ...x } }); };
+    const remember = (x) => db.update('lib', id, (l) => ({ ...l, pad: { ...l.pad, ...x } }));
     const showPad = () => { if (!pad) return; const auto = app.kind === 'python' ? !empty(pad.layout) : !!uses.keys && !uses.touch && !empty(pad.layout), on = finger && (choice ?? auto); padButton.hidden = !finger || (empty(pad.layout) && !uses.keys && choice === undefined); padButton.setAttribute('aria-pressed', String(on)); if (on === pad.box.isConnected) return; if (on) stage.append(pad.box); else { pad.letGo(); pad.box.remove(); } };
     const setPad = (files) => { if (pad) return; pad = makePad(app.pad?.layout || layoutFor(keysIn(files, app.kind)), (k, down) => tell({ mako: 'key', key: k.key, code: k.code, n: k.n, down }), (layout) => remember({ layout })); useController(pad, () => !uses.pad && !document.hidden); showPad(); };
     padButton.onclick = () => { choice = !pad.box.isConnected; remember({ on: choice }); if (choice && empty(pad.layout)) pad.edit(); showPad(); frame.focus(); }; addEventListener('blur', () => { if (document.activeElement !== frame) pad?.letGo(); });

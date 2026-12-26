@@ -22,7 +22,7 @@ export async function syncOne(x, remote) {
 }
 const suits = (x) => !x.mine && !x.trial && (!x.trusted || !!x.saves);
 /** Older installs of the owner's apps do not know yet what they save. The shelf does. */
-async function informed(x) { const rule = x.trusted && findApp(x.id)?.saves; if (rule && JSON.stringify(rule) !== JSON.stringify(x.saves)) { x.saves = rule; const l = await db.get('lib', x.id); if (l) await db.put('lib', x.id, { ...l, saves: rule }); } return x; }
+async function informed(x) { const rule = x.trusted && findApp(x.id)?.saves; if (rule && JSON.stringify(rule) !== JSON.stringify(x.saves)) { x.saves = rule; await db.update('lib', x.id, (l) => ({ ...l, saves: rule })); } return x; }
 /** Asks which save to keep when both devices changed it. */
 export const choose = (x, remote) => new Promise((ok) => {
   const pick = (mine) => async () => { d.close(); try { if (mine) await push(x.id, await here(x), 0, true); else await pull(x); } catch (e) { toast(e.message); } ok(); };

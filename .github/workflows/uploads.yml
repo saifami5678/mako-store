@@ -12,8 +12,8 @@ jobs:
     timeout-minutes: 25
     permissions: { contents: read, issues: write }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - run: node tools/intake.mjs check
         env: { GITHUB_TOKEN: "${{ github.token }}" }
@@ -23,8 +23,8 @@ jobs:
     timeout-minutes: 25
     permissions: { contents: write, issues: write, pages: write }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - run: node tools/intake.mjs publish
         env: { GITHUB_TOKEN: "${{ github.token }}" }
