@@ -30,29 +30,39 @@
       "card": 1,
       "developer": "saifami5678",
       "trusted": true,
-      "updated": "2026-12-26T16:56:51.000Z",
+      "updated": "2026-12-27T04:57:14.000Z",
       "icon": "catalog/images/sbs-cycle-751bc8b794.png",
       "shots": [
-        "catalog/images/sbs-cycle-7fd311e296.jpg",
-        "catalog/images/sbs-cycle-2419ca118e.jpg",
-        "catalog/images/sbs-cycle-e8d5945e5d.jpg",
-        "catalog/images/sbs-cycle-12eb09084e.jpg",
-        "catalog/images/sbs-cycle-bee54edf21.jpg"
+        "catalog/images/sbs-cycle-45f8825ef5.jpg",
+        "catalog/images/sbs-cycle-bd544edbee.jpg",
+        "catalog/images/sbs-cycle-a8ab723a77.jpg",
+        "catalog/images/sbs-cycle-410b35ab79.jpg",
+        "catalog/images/sbs-cycle-f70487e40c.jpg"
       ],
+      "source": {
+        "repo": "saifami5678/SBS-Cycle-SG-Game",
+        "commit": "d2acf1e612120207e10ff5be04c340f622449cfb"
+      },
       "builds": {
         "web": {
-          "version": "2026.12.27",
-          "notes": "A festival house at the destination, slot machines, dice duels, coin rain and a new game screen.",
-          "size": 1610573,
+          "version": "2026.12.27.2",
+          "notes": "A story with nine original characters, cut scenes, seven riders, a bigger and sharper board, new stops and buying shops from others.",
+          "size": 1638363,
           "piece": 16000000,
           "pieces": [
-            "33002e010b1cc28cdc1e2af0dd8879e5e7c6662a69587177ecf35118a36f2075"
+            "83e3c989e35fd09839d20337c1c2b76aef382c199fe13259fb164eb3d76a4701"
           ],
-          "sha256": "33002e010b1cc28cdc1e2af0dd8879e5e7c6662a69587177ecf35118a36f2075",
-          "file": "catalog/packages/sbs-cycle-web-33002e010b.zip"
+          "sha256": "83e3c989e35fd09839d20337c1c2b76aef382c199fe13259fb164eb3d76a4701",
+          "file": "catalog/packages/sbs-cycle-web-83e3c989e3.zip"
         }
       },
       "history": [
+        {
+          "platform": "web",
+          "version": "2026.12.27.2",
+          "notes": "A story with nine original characters, cut scenes, seven riders, a bigger and sharper board, new stops and buying shops from others.",
+          "date": "2026-12-27T04:57:14.000Z"
+        },
         {
           "platform": "web",
           "version": "2026.12.27",
@@ -77,11 +87,7 @@
           "notes": "",
           "date": "2026-12-26T03:39:51.000Z"
         }
-      ],
-      "source": {
-        "repo": "saifami5678/SBS-Cycle-SG-Game",
-        "commit": "a319adc4245c96bd20bd214173f3a32cc51e5fc1"
-      }
+      ]
     },
     {
       "id": "study-buddy",
