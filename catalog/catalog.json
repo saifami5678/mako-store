@@ -30,10 +30,10 @@
       "card": 1,
       "developer": "saifami5678",
       "trusted": true,
-      "updated": "2026-12-27T04:57:14.000Z",
+      "updated": "2026-12-27T09:57:42.000Z",
       "icon": "catalog/images/sbs-cycle-751bc8b794.png",
       "shots": [
-        "catalog/images/sbs-cycle-45f8825ef5.jpg",
+        "catalog/images/sbs-cycle-403eb8947c.jpg",
         "catalog/images/sbs-cycle-bd544edbee.jpg",
         "catalog/images/sbs-cycle-a8ab723a77.jpg",
         "catalog/images/sbs-cycle-410b35ab79.jpg",
@@ -41,22 +41,28 @@
       ],
       "source": {
         "repo": "saifami5678/SBS-Cycle-SG-Game",
-        "commit": "d2acf1e612120207e10ff5be04c340f622449cfb"
+        "commit": "95b5f31e3922508b6b1e0f2d27531bf6638c3ffc"
       },
       "builds": {
         "web": {
-          "version": "2026.12.27.2",
-          "notes": "A story with nine original characters, cut scenes, seven riders, a bigger and sharper board, new stops and buying shops from others.",
-          "size": 1638363,
+          "version": "2026.12.27.3",
+          "notes": "All headings on the new game page in the same style.\nHeadings on the new game page in one colour.\nGames of 1 to 100 years, three maps, the big board, the King and his island, small games, heroes, a pickpocket and a big last picture.\nNew game file without the story.\nCharacters welcome the players and talk in short scenes; the story is gone.",
+          "size": 1666719,
           "piece": 16000000,
           "pieces": [
-            "83e3c989e35fd09839d20337c1c2b76aef382c199fe13259fb164eb3d76a4701"
+            "7a14842c56b9064d4e137cc800c7ade819d353031f0dbe56d8f8523c0683950c"
           ],
-          "sha256": "83e3c989e35fd09839d20337c1c2b76aef382c199fe13259fb164eb3d76a4701",
-          "file": "catalog/packages/sbs-cycle-web-83e3c989e3.zip"
+          "sha256": "7a14842c56b9064d4e137cc800c7ade819d353031f0dbe56d8f8523c0683950c",
+          "file": "catalog/packages/sbs-cycle-web-7a14842c56.zip"
         }
       },
       "history": [
+        {
+          "platform": "web",
+          "version": "2026.12.27.3",
+          "notes": "All headings on the new game page in the same style.\nHeadings on the new game page in one colour.\nGames of 1 to 100 years, three maps, the big board, the King and his island, small games, heroes, a pickpocket and a big last picture.\nNew game file without the story.\nCharacters welcome the players and talk in short scenes; the story is gone.",
+          "date": "2026-12-27T09:57:42.000Z"
+        },
         {
           "platform": "web",
           "version": "2026.12.27.2",
