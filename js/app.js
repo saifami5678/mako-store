@@ -1,4 +1,4 @@
-import { state, call, reload, findApp } from './api.js';
+import { state, call, reload, findApp, hasServer } from './api.js';
 import { h, icon, tile, toast, quiet } from './ui.js';
 import * as pages from './pages.js';
 import { publishPage, editPage, deskPage } from './publish.js';
@@ -20,11 +20,12 @@ async function frame() {   // the parts around the page: side menu, top row and 
   side.replaceChildren(h('a', { class: 'brand', href: '#/' }, h('img', { src: 'icons/icon-192.png', alt: '', width: 32, height: 32 }), 'Mako Store'),
     h('nav', { 'aria-label': 'Main' }, link('', 'Discover', 'home'), cats.map((k) => link('c/' + k, CATEGORIES[k], k)), h('hr'), link('library', 'Library', 'lib', badge), link('publish', 'Publish', 'up', count(state.me?.fix, 'needs changes')), state.me?.role === 'owner' ? link('desk', 'Review desk', 'desk', count(state.me.todo, 'waiting for you')) : null, pins().length ? [h('hr'), pins().map((id) => { const a = findApp(id); return h('a', { href: `#/app/${id}`, 'data-to': `app/${id}` }, tile(a, iconOf(a), 'mini'), h('span', {}, a.name)); })] : null),
     h('div', { class: 'foot' }, h('div', { id: 'jobs', role: 'status' }), pages.standalone() ? null : h('button', { type: 'button', class: 'sidebtn', onclick: pages.getStore }, icon('get'), 'Get the store app'),
-      h('a', { class: 'sidebtn', href: '#/account' }, h('i', { class: `dot ${state.server ? 'on' : ''}` }), state.server ? 'Server is on' : 'Server is off'),
+      state.server || hasServer() ? h('a', { class: 'sidebtn', href: '#/account' }, h('i', { class: `dot ${state.server ? 'on' : ''}` }), state.server ? 'Server is on' : 'Server is off') : null,
+      h('a', { class: 'sidebtn', href: '#/rules' }, icon('shield'), 'Rules and privacy'),
       looks()));
   top_.replaceChildren(h('a', { class: 'brand', href: '#/' }, h('img', { src: 'icons/icon-192.png', alt: '', width: 32, height: 32 }), 'Mako Store'), h('button', { type: 'button', class: 'quick', onclick: () => openPalette() }, icon('find'), h('span', {}, 'Search apps and actions'), h('kbd', {}, mac ? '⌘ K' : 'Ctrl K')),
-    h('button', { type: 'button', class: 'btn quiet slim', onclick: pickFile }, icon('file'), h('span', {}, 'Open a file')), h('a', { class: 'me', href: '#/account' }, state.me ? h('b', {}, state.me.name[0].toUpperCase()) : icon('me'), h('span', {}, state.me ? state.me.name : state.server ? 'Sign in' : 'Account')));
-  tabs.replaceChildren(link('', 'Discover', 'home'), link('search', 'Search', 'find'), link('library', 'Library', 'lib', badge?.cloneNode(true)), link('publish', 'Publish', 'up', count(state.me?.fix, 'needs changes')), link('account', 'Account', 'me', count(state.me?.todo, 'waiting for you'))); mark(); busyNow();
+    h('button', { type: 'button', class: 'btn quiet slim', onclick: pickFile }, icon('file'), h('span', {}, 'Open a file')), h('a', { class: 'me', href: '#/account' }, state.me ? h('b', {}, state.me.name[0].toUpperCase()) : icon('me'), h('span', {}, state.me ? state.me.name : state.server ? 'Sign in' : hasServer() ? 'Account' : 'Settings')));
+  tabs.replaceChildren(link('', 'Discover', 'home'), link('search', 'Search', 'find'), link('library', 'Library', 'lib', badge?.cloneNode(true)), link('publish', 'Publish', 'up', count(state.me?.fix, 'needs changes')), link('account', state.server || hasServer() ? 'Account' : 'Settings', 'me', count(state.me?.todo, 'waiting for you'))); mark(); busyNow();
 }
 function mark() { for (const l of document.querySelectorAll('[data-to]')) if (l.dataset.to === here) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current'); }
 function busyNow() { const box = $('jobs'); if (!box) return; const l = [...jobs.values()]; box.replaceChildren(...l.map((j) => h('a', { class: 'job', href: '#/library' }, h('span', {}, { paused: `${j.app.name} is paused`, waiting: `${j.app.name} waits for the internet`, failed: `${j.app.name} did not install`, queued: `${j.app.name} is next` }[j.state] || `Installing ${j.app.name}`), h('div', { class: 'bar' }, h('span', { style: `width:${Math.round(j.p * 100)}%` }))))); }
@@ -32,7 +33,7 @@ function busyNow() { const box = $('jobs'); if (!box) return; const l = [...jobs
 let turn = 0;
 async function show(keep) {
   const mine = ++turn, [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?'), [a = '', b = '', c = ''] = path.split('/'), q = new URLSearchParams(query).get('q') || '';
-  await state.ready; let kids; const had = state.server, page = async () => (a === '' ? pages.home() : a === 'c' ? pages.category(b) : a === 'search' ? pages.search(q) : a === 'app' ? pages.appPage(b) : a === 'library' ? pages.libraryPage() : a === 'get' ? pages.getPage() : a === 'account' ? pages.account() : a === 'by' ? pages.maker(decodeURIComponent(b)) : a === 'publish' ? (c === 'stats' ? statsPage(b) : b ? editPage(b, new URLSearchParams(query).get('from')) : publishPage()) : a === 'desk' ? deskPage() : a === 'connect' ? pages.connectPage(new URLSearchParams(query).get('server') || '') : pages.missing());
+  await state.ready; let kids; const had = state.server, page = async () => (a === '' ? pages.home() : a === 'c' ? pages.category(b) : a === 'search' ? pages.search(q) : a === 'app' ? pages.appPage(b) : a === 'library' ? pages.libraryPage() : a === 'get' ? pages.getPage() : a === 'account' ? pages.account() : a === 'by' ? pages.maker(decodeURIComponent(b)) : a === 'publish' ? (c === 'stats' ? statsPage(b) : b ? editPage(b, new URLSearchParams(query).get('from')) : publishPage()) : a === 'desk' ? deskPage() : a === 'rules' ? pages.rulesPage() : a === 'connect' ? pages.connectPage(new URLSearchParams(query).get('server') || '') : pages.missing());
   try { kids = await page().catch((e) => { if (had && !state.server) return page(); throw e; }); }   // the server went away: show the page as it is without one
   catch (e) { kids = [h('h1', {}, 'This page did not open'), h('p', {}, e.message), h('button', { class: 'btn', type: 'button', onclick: () => refresh() }, 'Try again')]; }
   if (mine !== turn) return;
@@ -44,6 +45,7 @@ async function show(keep) {
 const refresh = () => show(true);
 addEventListener('hashchange', () => show()); addEventListener('mako:refresh', refresh); addEventListener('mako:job', busyNow);
 addEventListener('mako:library', () => { if (here === 'library') refresh(); else frame(); syncAll(); }); addEventListener('mako:pins', frame);
+addEventListener('mako:late', () => { if (here === 'publish') frame(); else refresh(); });   // a form that is being filled in stays as it is
 document.querySelector('.skip').addEventListener('click', (e) => { e.preventDefault(); main.focus(); });
 addEventListener('pageshow', (e) => { if (e.persisted) refresh(); });
 

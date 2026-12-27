@@ -10,7 +10,9 @@ export const PLATFORMS = {
   linux: { name: 'Linux', files: '.AppImage,.deb,.zip', hint: '.AppImage, .deb or .zip' },
 };
 /** The most the store takes. The owner can lower or raise webZip, native and perPerson at the review desk. Sizes are in bytes. */
-export const LIMITS = { webZip: 2e9, native: 10e9, perPerson: 30e9, keepFree: 5e9, unpacked: 6e9, files: 30000, image: 12e6, shots: 12, piece: 16e6 };
+export const LIMITS = { webZip: 2e9, native: 10e9, perPerson: 30e9, keepFree: 5e9, unpacked: 6e9, files: 30000, image: 12e6, shots: 12, saves: 200e6, piece: 16e6 };
+/** Uploads through GitHub: what its form takes as an attachment, and what one game on the shelf may be. */
+export const HUB = { form: 25e6, game: 500e6 };
 /** What the owner may choose. A normal zip cannot pass 4 GB. */
 export const HIGHEST = { webZip: 3.9e9, native: 100e9, perPerson: 1000e9 };
 

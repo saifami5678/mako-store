@@ -1,5 +1,5 @@
 name: Uploads
-# Checks games sent in with the upload form, and publishes them when the owner replies "/approve" with the code.
+# Checks games sent in with the upload form, publishes them when the owner replies "/approve" with the code, and takes them down on "/remove".
 on:
   issues: { types: [opened, edited] }
   issue_comment: { types: [created] }
@@ -35,7 +35,27 @@ jobs:
           git add catalog
           git diff --cached --quiet && exit 0
           git commit -m "Add an approved app"
-          git push
+          git pull --rebase && git push
       - name: Ask GitHub to update the website
         run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
+        env: { GH_TOKEN: "${{ github.token }}" }
+  remove:
+    if: github.event_name == 'issue_comment' && startsWith(github.event.comment.body, '/remove') && github.event.comment.author_association == 'OWNER'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: write, issues: write, pages: write }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: node tools/intake.mjs remove
+        env: { GITHUB_TOKEN: "${{ github.token }}" }
+      - name: Save it and update the website
+        run: |
+          git config user.name "Mako Store"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A catalog
+          git commit -m "Take down an app"
+          git pull --rebase && git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
         env: { GH_TOKEN: "${{ github.token }}" }

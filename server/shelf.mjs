@@ -2,9 +2,9 @@
 import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { LIMITS } from '../shared/rules.js';
+import { HUB, LIMITS } from '../shared/rules.js';
 
-export const SHELF = { file: 90e6, part: 48e6, web: 500e6, total: 900e6 };
+export const SHELF = { file: 90e6, part: 48e6, web: HUB.game, total: 900e6 };
 const sha = (d) => createHash('sha256').update(d).digest('hex');
 export const shelfSize = (root) => { const d = join(root, 'catalog/packages'); return existsSync(d) ? readdirSync(d).reduce((n, f) => n + statSync(join(d, f)).size, 0) : 0; };
 

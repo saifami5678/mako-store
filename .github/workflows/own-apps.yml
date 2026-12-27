@@ -26,7 +26,7 @@ jobs:
           git add catalog
           if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi
           git commit -m "Newest versions of the owner's apps"
-          git push
+          git pull --rebase && git push
           gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
         env: { GH_TOKEN: "${{ github.token }}" }
       - name: Say so if one could not be taken

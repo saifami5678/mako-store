@@ -8,7 +8,23 @@
 | Python game | One `.py` file, or a `.zip` with `main.py` |
 | Program | `.exe`, `.msi`, `.apk`, `.dmg`, `.AppImage` or `.deb` (only when the store's server is on) |
 
-Choose the file first. The store reads it and fills in what it finds:
+## How to send it
+
+1. In the store, open **Publish** and choose **Add a game**. Choose your file.
+2. Check the page, take pictures if you like, and press **Prepare the file**.
+3. Save that file, open the form, drop the file under **Game file**, tick the box and press **Create**. This needs a free GitHub account.
+
+When the store has a server, step 2 sends it straight away and there is no form.
+
+A robot answers within a few minutes and says what to change, if anything. Then the store owner tries your game and puts it in the store.
+
+**Already on GitHub?** Paste the link to your project, or to one folder of it, under **Game file**. If it has no file from the store inside, fill in the fields below it.
+
+**An update?** Send it again with the same name, from the same GitHub account, and a higher version.
+
+## What the store fills in
+
+The store reads your file and fills in what it finds:
 
 | It looks in | For |
 | --- | --- |
@@ -22,11 +38,12 @@ Then press **Try it and take pictures**, play, and press **Take a picture** at g
 
 | Way | Web or Python game | Program |
 | --- | --- | --- |
-| Inside the store, while the server is on | 2 GB | 10 GB |
-| The form on GitHub, attached | 25 MB | not possible |
-| The form on GitHub, as a link to a zip in a GitHub Release | 500 MB | not possible |
+| The form on GitHub, as a file | 25 MB | not possible |
+| The form on GitHub, as a link to a project or a zip on GitHub | 500 MB | not possible |
+| In the store, with the cloud server | 200 MB | not possible |
+| In the store, with the owner's own computer | 2 GB | 10 GB |
 
-The store owner can change the first row. Uploads go in pieces: you can pause, lose the connection or close the store, then choose the same file again within 3 days to carry on.
+The store owner can change the last two rows. There, uploads go in pieces: you can pause, lose the connection or close the store, then choose the same file again within 3 days to carry on.
 
 ## Rules
 

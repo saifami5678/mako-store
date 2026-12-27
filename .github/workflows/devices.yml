@@ -1,10 +1,10 @@
 name: Real devices
-# Runs the store on a real Windows computer, in Safari on a real Mac, in the iPhone simulator and through the real online link.
+# Runs the store on a real Windows computer and through the real online link. Macs and iPhones are in macs.yml.
 on:
   workflow_dispatch: {}
   push:
     branches: [main, "try-*"]
-    paths: ["js/**", "server/**", "shared/**", "css/**", "tests/**", "*.html", "sw.js", "*.bat", ".github/workflows/devices.yml"]
+    paths: ["js/**", "server/**", "cloud/**", "shared/**", "css/**", "tests/**", "*.html", "sw.js", "*.bat", ".github/workflows/devices.yml"]
 permissions: { contents: read }
 concurrency: { group: "devices-${{ github.ref }}", cancel-in-progress: true }
 jobs:
@@ -42,37 +42,18 @@ jobs:
       - name: Send a large game through the online link
         run: node tests/online.mjs 130
         env: { CLOUDFLARED: ./cloudflared }
-  safari:
-    runs-on: macos-15-intel
-    continue-on-error: true   # GitHub does not always have a free Mac
-    timeout-minutes: 25
+  cloud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
-      - run: sudo safaridriver --enable
-      - name: Safari on a Mac
-        run: node --disable-warning=ExperimentalWarning tests/safari.mjs mac
-        env: { SHOTS: shots }
-      - uses: actions/upload-artifact@v5
-        if: always()
-        with: { name: mac, path: shots, if-no-files-found: ignore }
-  iphone:
-    runs-on: macos-15-intel
-    continue-on-error: true   # GitHub does not always have a free Mac
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with: { node-version: 22 }
-      - run: sudo safaridriver --enable
-      - name: Start an iPhone
-        run: |
-          id=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices,l=Object.entries(d).filter(([k])=>/iOS/.test(k)).sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true})).flatMap(([k,v])=>v.filter(x=>/iPhone/.test(x.name)).map(x=>[k,x.name,x.udid]));const x=l.at(-1);console.error(x.slice(0,2).join(" "));console.log(x[2])')
-          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b | tail -1
-      - name: Safari on the iPhone
-        run: node --disable-warning=ExperimentalWarning tests/safari.mjs ios
-        env: { SHOTS: shots }
-      - uses: actions/upload-artifact@v5
-        if: always()
-        with: { name: iphone, path: shots, if-no-files-found: ignore }
+      - name: Get Cloudflare's engine and a browser helper
+        run: npm install --no-save --prefix "$RUNNER_TEMP/kit" wrangler@4 playwright-core
+      - name: The server in the cloud
+        run: node tests/cloud.mjs 60
+        env: { WRANGLER: "${{ runner.temp }}/kit/node_modules/.bin/wrangler" }
+      - name: The whole platform, with an owner, a maker on a phone and a visitor
+        run: node tests/cloudstore.mjs && node tests/visitor.mjs
+        env: { WRANGLER: "${{ runner.temp }}/kit/node_modules/.bin/wrangler", PLAYWRIGHT: "${{ runner.temp }}/kit/node_modules" }

@@ -36,19 +36,26 @@ export async function connect(url) { const j = await reach(url); if (!j) return 
 /** The server and account used last time, without loading the whole store. For the player. */
 export async function quickConnect() { const url = mem.get('mako.last'); return !!url && !!mem.get(`mako.token:${url}`) && connect(url); }
 
+/** Is there a server that ought to answer? A store without one is complete too: apps from the shelf, uploads through GitHub. */
+export const hasServer = () => !!(state.config.server || mem.get('mako.server') || !/\.github\.io$/.test(location.hostname));
+const soon = (ms) => new Promise((ok) => setTimeout(ok, ms, 'late'));
 export async function load() {
   const json = (p) => fetch(new URL(p, HOME)).then((r) => r.json());
   const [config, shelf] = await Promise.all([json('store.config.json').catch(() => ({})), json('catalog/catalog.json').catch(() => ({ apps: [] }))]);
   state.config = config;
   // Only apps on the store's own shelf can be marked as the owner's. A connected server can never give itself that.
   const fromShelf = shelf.apps.map((a) => ({ ...a, base: HOME, builds: a.builds || {} })); state.apps = fromShelf;
-  const own = /\.github\.io$/.test(location.hostname) ? null : HOME;
-  for (const url of [...new Set([mem.get('mako.server'), own, config.server].filter(Boolean))]) if (await connect(url)) break;
+  const own = /\.github\.io$/.test(location.hostname) ? null : HOME, mine = tidyServer(config.server || '');
+  const join = async () => { for (const url of [...new Set([mem.get('mako.server'), own, mine].filter(Boolean))]) if (await connect(url)) break; await merge(fromShelf, [HOME, mine]); };
+  // A server that takes long does not hold up the store. Its part appears when it answers.
+  const joined = join(); if (await Promise.race([joined, soon(2500)]) === 'late') joined.then(() => state.server && dispatchEvent(new Event('mako:late'))); return state;
+}
+/** Adds what the server knows: its own apps, the numbers, and what was taken down. Only the store's own server can hide an app from the shelf. */
+async function merge(fromShelf, ownServers) {
   mem.set('mako.last', state.server); if (state.server) try {
-    const live = await call('GET', 'api/catalog'); state.stats = live.stats; const ids = new Set(live.apps.map((a) => a.id)), gone = new Set(state.server === HOME ? live.removed : []);
+    const live = await call('GET', 'api/catalog'); state.stats = live.stats; const ids = new Set(live.apps.map((a) => a.id)), gone = new Set(ownServers.includes(state.server) ? live.removed : []);
     state.apps = [...live.apps.map(({ trusted, saves, ...a }) => ({ ...a, base: state.server, live: true })), ...fromShelf.filter((a) => !ids.has(a.id) && !gone.has(a.id))];
   } catch { state.server = null; }
-  return state;
 }
 export const reload = () => (state.ready = load());
 export const findApp = (id) => state.apps.find((a) => a.id === id);
@@ -56,4 +63,4 @@ export const pic = (a, p) => p && new URL(p, a.base).href;
 const pics = new Map();
 /** Pictures that are not public yet need the sign-in, so they are fetched first. */
 export async function privatePic(p) { if (!p) return null; if (!pics.has(p)) pics.set(p, fetch(file(p), { headers: authHeaders() }).then((r) => (r.ok ? r.blob() : null)).then((b) => b && URL.createObjectURL(b)).catch(() => null)); return pics.get(p); }
-export const formLink = (t = 'submit-app.yml') => `https://github.com/${state.config.repo}/issues/new?template=${t}`;
+export const formLink = (t = 'submit-app.yml', title = '') => `https://github.com/${state.config.repo}/issues/new?template=${t}${title && `&title=${encodeURIComponent(title)}`}`;

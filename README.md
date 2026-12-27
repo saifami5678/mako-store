@@ -44,10 +44,17 @@ It stays on that device. To share it, open **Library** and press **Publish it**.
 - **Makers** get their own page, a chart of installs, and can reply to reviews.
 - **Pin** the apps you use most to the side menu.
 
-## Two ways to run the store
+## Send in your game
 
-- **On GitHub, always on.** This page, the approved apps and the upload form. Nothing to look after.
-- **Your own server, when you want it.** Adds accounts, uploads inside the store, ratings, reports and the review desk. On Windows, double-click `start-server.bat`. See [docs/SERVER.md](docs/SERVER.md).
+Open the store, choose **Publish**, then **Add a game**. The store checks your file, fills in the page and packs everything into one file. Drop that file into the form it opens, and the owner gets it. Details: [docs/PUBLISHING.md](docs/PUBLISHING.md).
+
+## Three ways to run the store
+
+| | What it adds | Always on |
+| --- | --- | --- |
+| **GitHub only** (as it is now) | The store, the approved apps and the upload form | Yes |
+| **Plus a free cloud server** | Accounts, uploads inside the store, ratings, reports, progress on every device. See [docs/CLOUD.md](docs/CLOUD.md) | Yes |
+| **Plus your own computer** | The same, with much bigger files and programs such as `.exe`. See [docs/SERVER.md](docs/SERVER.md) | While it is on |
 
 ## Is it safe?
 
@@ -59,16 +66,16 @@ It stays on that device. To share it, open **Library** and press **Publish it**.
 
 | To do this | Do that |
 | --- | --- |
-| Approve something sent through GitHub | Open the issue, try the zip, then reply with the `/approve` line the robot wrote |
+| Approve something sent through GitHub | Open the issue, download the file, try it with **Open a file** in the store, then reply with the `/approve` line the robot wrote |
 | Update your own apps | Nothing. GitHub looks for new versions four times a day. To do it at once: **Actions**, **My apps**, **Run workflow** |
 | Add one of your own apps | Add it to `tools/own-apps.json`, then run that workflow |
-| Take an app down | Delete it from `catalog/catalog.json` and push |
+| Take an uploaded app down | Reply `/remove` in its issue, or `/remove` and the last part of its address in the store |
 | Change the name or address | `store.config.json` |
 
 Games can be up to 2 GB and programs up to 10 GB on your own server, and you can change both. On GitHub a game can be up to 500 MB. GitHub allows 1 GB for the whole website and about 100 GB of downloads a month.
 
 ## Tests
 
-`npm test` checks the server and the upload rules. `tests/browser.mjs` drives the real store in Chrome, and `tests/bigfiles.mjs` does the same with big files and cut connections. After each change GitHub also runs **Real devices**: Windows with its virus scanner, Safari on a Mac, an iPhone simulator, and the online link.
+`npm test` checks the server and the upload rules. `tests/browser.mjs` drives the real store in Chrome, and `tests/bigfiles.mjs` does the same with big files and cut connections. `tests/visitor.mjs` and `tests/cloudstore.mjs` walk through the store at its real address, without and with the cloud server. After each change GitHub also runs **Real devices**: Windows with its virus scanner, the online link and the cloud server. **Mac and iPhone** is started by hand, because GitHub often has no free Mac.
 
 Font: Zen Kaku Gothic New (SIL Open Font License). Python: [Pyodide](https://pyodide.org) (Mozilla Public License 2.0).

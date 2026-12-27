@@ -1,0 +1,37 @@
+name: Mac and iPhone
+# Runs the store in Safari on a real Mac and in the iPhone simulator. Started by hand under Actions, because GitHub often has no free Mac.
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  safari:
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: sudo safaridriver --enable
+      - name: Safari on a Mac
+        run: node --disable-warning=ExperimentalWarning tests/safari.mjs mac
+        env: { SHOTS: shots }
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: mac, path: shots, if-no-files-found: ignore }
+  iphone:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: sudo safaridriver --enable
+      - name: Start an iPhone
+        run: |
+          id=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices,l=Object.entries(d).filter(([k])=>/iOS/.test(k)).sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true})).flatMap(([k,v])=>v.filter(x=>/iPhone/.test(x.name)).map(x=>[k,x.name,x.udid]));const x=l.at(-1);console.error(x.slice(0,2).join(" "));console.log(x[2])')
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b | tail -1
+      - name: Safari on the iPhone
+        run: node --disable-warning=ExperimentalWarning tests/safari.mjs ios
+        env: { SHOTS: shots }
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: iphone, path: shots, if-no-files-found: ignore }

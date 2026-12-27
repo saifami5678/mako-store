@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
-import { inspect, shelve, readForm } from '../tools/intake.mjs'; import { zip } from './fixtures/make.mjs';
+import { gameLinks, inspect, patternIcon, readForm, shelve, unshelve } from '../tools/intake.mjs'; import { packParcel } from '../shared/parcel.js'; import { imageType } from '../shared/rules.js'; import { joined, listZip } from '../shared/zip.js'; import { zip } from './fixtures/make.mjs';
 const A = 'https://github.com/user-attachments/', PNG = new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
 const body = (x = {}) => `### Name\n\n${x.name || 'Bubble Hop'}\n\n### One line about it\n\nJump between bubbles\n\n### Description\n\nHop from bubble to bubble before they pop.\n\n### Category\n\nMusic and art\n\n### Version\n\n1.2\n\n### Game file\n\n[g.zip](${x.zip || A + 'files/1/g.zip'})\n\n### Icon\n\n<img width="9" src="${A}assets/aa-bb" />\n\n### Screenshots\n\n_No response_\n\n### Please confirm\n\n- [${x.rights ?? 'X'}] I made this, or I am allowed to share everything in it\n- [ ] It needs the internet`;
 const files = { [A + 'files/1/g.zip']: zip({ 'index.html': '<p>hi</p>' }), [A + 'assets/aa-bb']: PNG }, load = async (u) => files[u];
@@ -15,3 +15,31 @@ test('a big game can come from a GitHub Release, but not from anywhere else', as
   assert.deepEqual(readForm(body({ zip: 'https://github.com.evil.example/a/b/releases/download/v/x.zip' })).zip, []);
 });
 test('files from other websites and missing consent are refused', async () => { assert.deepEqual(readForm(body({ zip: 'https://evil.example/g.zip' })).zip, []); assert.match((await inspect({ body: body({ rights: ' ' }), user: { login: 'x' } }, load)).errors.join(), /Confirm/); });
+const short = (link, more = '') => ({ number: 7, user: { login: 'mei' }, body: `### Game file\n\n${link}\n\n### Please confirm\n\n- [x] I made this, or I am allowed to share everything in it\n- [ ] It needs the internet\n\n${more}` });
+test('one prepared file is enough: the page, the icon and the pictures are inside', async () => {
+  const link = A + 'files/2/hop.zip', listing = { name: 'Bubble Hop', tagline: 'Jump between bubbles', about: 'Hop from bubble to bubble before they pop.', category: 'games', version: '1.4', notes: 'New level', internet: false };
+  files[link] = joined(await packParcel(zip({ 'deep/index.html': '<p>hi</p>', 'deep/b.js': 'let x;' }), listing, PNG, [PNG, PNG])); const r = await inspect(short(`[hop.zip](${link})`), load);
+  assert.deepEqual(r.errors, []); assert.equal(r.version, '1.4'); assert.equal(r.notes, 'New level'); assert.equal(r.shots.length, 2); assert.deepEqual((await listZip(r.zip)).map((e) => e.name), ['index.html', 'b.js']);
+  const over = await inspect(short(`[hop.zip](${link})`, '### Name\n\nBubble Hop Two'), load); assert.equal(over.listing.name, 'Bubble Hop Two'); assert.notEqual(over.code, r.code);
+});
+test('a prepared file cannot bring in what the rules forbid', async () => {
+  const link = A + 'files/3/bad.zip', make = async (listing, icon = PNG) => { files[link] = joined(await packParcel(zip({ 'index.html': '<p>hi</p>' }), listing, icon, [])); return inspect(short(link), load); }, good = { name: 'A game', tagline: 'It is a game', about: 'You play it with the keys.', category: 'games', version: '1' };
+  assert.deepEqual((await make(good)).errors, []); assert.ok((await make({ ...good, category: 'nope' })).errors.length); assert.ok((await make({ ...good, version: '<b>' })).errors.length); assert.match((await make(good, new TextEncoder().encode('<svg onload=x>'))).errors.join(), /PNG, JPG or WebP/); assert.equal((await make({ ...good, trusted: true, id: 'sbs-cycle' })).listing.trusted, undefined);
+  files[link] = zip({ 'index.html': '<p>hi</p>', 'mako/listing.json': 'not json' }); assert.match((await inspect(short(link), load)).errors.join(), /Write a name/);
+});
+test('a single .html or .py file works, and so does a project on GitHub', async () => {
+  const words = '### Name\n\nTiny\n\n### One line about it\n\nA very small game\n\n### Description\n\nPress the keys and see.\n\n### Category\n\nGames'; files[A + 'files/4/tiny.html'] = new TextEncoder().encode('<p>tiny</p>'); files[A + 'files/5/tiny.py'] = new TextEncoder().encode('print(1)');
+  for (const [l, first] of [[A + 'files/4/tiny.html', 'index.html'], [A + 'files/5/tiny.py', 'main.py']]) { const r = await inspect(short(`[x](${l})`, words), load); assert.deepEqual(r.errors, []); assert.equal((await listZip(r.zip))[0].name, first); assert.equal(imageType(r.icon.d), 'png'); assert.match(r.warnings.join(), /no icon/); }
+  files['https://github.com/mei/hop/archive/HEAD.zip'] = zip({ 'hop-main/README.md': '# hop', 'hop-main/index.html': '<p>root</p>', 'hop-main/.github/workflows/x.yml': 'a', 'hop-main/web game/index.html': '<p>in</p>', 'hop-main/web game/a.js': '1' }); files['https://github.com/mei/hop/archive/main.zip'] = files['https://github.com/mei/hop/archive/HEAD.zip'];
+  const all = await inspect(short('https://github.com/mei/hop', words), load); assert.deepEqual(all.errors, []); assert.ok(!(await listZip(all.zip)).some((e) => e.name.includes('.github')));
+  const part = await inspect(short('https://github.com/mei/hop/tree/main/web%20game', words), load); assert.deepEqual((await listZip(part.zip)).map((e) => e.name), ['index.html', 'a.js']); assert.match((await inspect(short('https://github.com/mei/hop/tree/main/none', words), load)).errors.join(), /empty/);
+});
+test('only GitHub links count as the game', () => {
+  for (const l of ['https://evil.example/a/b', 'https://github.com.evil.example/a/b', 'https://github.com/a/b/issues/1', 'https://github.com/settings/tokens', 'https://user@github.com/a/b', 'http://github.com/a/b', 'https://github.com/a/b/tree/main/../../../x/y/raw/a.exe', 'https://github.com/a/b/raw/main/x.exe']) assert.deepEqual(gameLinks(l).filter((x) => !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(x)), [], l);
+  assert.deepEqual(gameLinks('see https://github.com/a/b/blob/main/dist/g.zip.'), ['https://github.com/a/b/raw/main/dist/g.zip']); assert.equal(gameLinks('https://github.com/a/b https://github.com/a/b/').length, 1);
+});
+test('the owner can take an uploaded app down again, but not their own apps', async () => {
+  const root = shelf(), i = { ...short(A + 'files/2/hop.zip') }, a = shelve(root, i, await inspect(i, load)); assert.ok(existsSync(join(root, a.builds.web.file))); assert.equal(unshelve(root, { number: 9 }), null); assert.equal(unshelve(root, i, 'sbs-cycle'), null); assert.equal(unshelve(root, i).id, a.id);
+  assert.deepEqual(JSON.parse(readFileSync(join(root, 'catalog/catalog.json'))).apps.map((x) => x.id), ['sbs-cycle', 'later']); assert.ok(!existsSync(join(root, a.builds.web.file)) && !existsSync(join(root, a.icon)));
+});
+test('an icon can be drawn from a name, always the same one', () => { assert.deepEqual(patternIcon('Hop'), patternIcon('Hop')); assert.notDeepEqual(patternIcon('Hop'), patternIcon('Skip')); assert.equal(imageType(patternIcon('Hop')), 'png'); });

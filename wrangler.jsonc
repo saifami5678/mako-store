@@ -1,0 +1,13 @@
+{
+  // The store's server in the cloud. docs/CLOUD.md explains it in plain words.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "mako-store",
+  "main": "cloud/worker.mjs",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "Store" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Store"] }],
+  // SITE: the address of the store itself. NEAR: the part of the world where the data should live.
+  "vars": { "SITE": "https://saifami5678.github.io/mako-store/", "NEAR": "apac" },
+  "observability": { "enabled": true }
+}
