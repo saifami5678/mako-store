@@ -38,7 +38,8 @@ async function show(keep) {
   catch (e) { kids = [h('h1', {}, 'This page did not open'), h('p', {}, e.message), h('button', { class: 'btn', type: 'button', onclick: () => refresh() }, 'Try again')]; }
   if (mine !== turn) return;
   const put = () => { here = a === 'c' || a === 'app' ? path : a; main.className = `p-${a || 'home'}`; main.replaceChildren(...kids.flat().filter(Boolean)); if (!keep) scrollTo(0, 0); };
-  if (!keep && turn > 1 && document.startViewTransition && !quiet() && !document.hidden) { const t = document.startViewTransition(put); for (const x of [t.ready, t.finished]) x.catch(() => {}); await t.updateCallbackDone; } else put();
+  // Behind other windows nothing is drawn and the change would wait for ever, so after a moment it happens without the effect.
+  if (!keep && turn > 1 && document.startViewTransition && !quiet() && !document.hidden) { const t = document.startViewTransition(put); for (const x of [t.ready, t.finished]) x.catch(() => {}); const hurry = setTimeout(() => t.skipTransition(), 400); await t.updateCallbackDone; clearTimeout(hurry); } else put();
   const t = main.querySelector('h1')?.textContent; document.title = a && t ? `${t} | Mako Store` : 'Mako Store: free games and apps'; frame();
   if (!keep && turn > 1) { main.focus({ preventScroll: true }); if (a === 'search' && !q) main.querySelector('input')?.focus(); }
 }

@@ -8,7 +8,7 @@ import { size as human } from './ui.js';
 
 export const hex = async (data) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].map((b) => b.toString(16).padStart(2, '0')).join('');
 const sleep = (ms, signal) => new Promise((ok) => { const t = setTimeout(ok, ms); signal?.addEventListener('abort', () => { clearTimeout(t); ok(); }, { once: true }); });
-const dataUrl = (blob) => new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => ok(null); f.readAsDataURL(blob); });
+export const dataUrl = (blob) => new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => ok(null); f.readAsDataURL(blob); });
 const shelfKey = (b) => `~dl\n${b.sha256 || b.file}\n`, folder = (b) => `dl/${(b.sha256 || b.file).replace(/\W/g, '_')}`;
 export const dropPieces = async (b) => { await db.delRange('files', db.under(shelfKey(b))); await disk.drop(folder(b)); };
 /** The files of an installed app, big ones included. */

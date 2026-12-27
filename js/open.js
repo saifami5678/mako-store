@@ -1,8 +1,9 @@
 // "Open a file": turns a .zip, .html or .py file (or a folder) from this device into a game in the library, with no upload.
 import { h, toast, sheet } from './ui.js';
-import { appFiles, unpack } from './install.js';
+import { appFiles, dataUrl, unpack } from './install.js';
 import { zipBlob } from '../shared/zip.js';
-import { checkWeb, slug } from '../shared/rules.js';
+import { checkWeb, imageType, slug } from '../shared/rules.js';
+import { openParcel } from '../shared/parcel.js';
 
 const ACCEPT = '.zip,.html,.htm,.py,.pyw';
 /** Packs whatever was chosen into one zip. A single page or script gets the name the store starts with. */
@@ -24,13 +25,16 @@ export async function openFiles(files) {
   const bar = h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Progress' }, h('span', {})), note = h('p', {}, 'Looking at the file…'), d = sheet('Opening', note, bar); d.addEventListener('cancel', (e) => running && e.preventDefault());
   try {
     if (!window.isSecureContext) throw new Error('Opening files needs a secure https address. Open the store from its https link.');
-    const first = files.find((f) => /^index\.html?$/i.test(f.name)) || files[0], zip = await asZip(files), r = await checkWeb(zip, { quick: true }); if (!r.ok) throw new Error(r.errors[0]);
+    const first = files.find((f) => /^index\.html?$/i.test(f.name)) || files[0], given = await asZip(files), r = await checkWeb(given, { quick: true }); if (!r.ok) throw new Error(r.errors[0]);
+    // A file that was prepared for the upload form carries its name and icon with it.
+    const pack = await openParcel(given).catch(() => null), zip = pack ? new Blob(pack.parts, { type: 'application/zip' }) : given;
     let name = files.length === 1 ? nice(files[0].name) : nice((first.path || first.webkitRelativePath || '').split('/')[0] || first.name);
     if (files.length === 1 && /\.html?$/i.test(files[0].name)) name = (/<title[^>]*>([^<]{2,60})</i.exec(await files[0].text())?.[1].trim() || name).slice(0, 40);
+    if (pack?.listing.name) name = String(pack.listing.name).slice(0, 40);
     d.querySelector('h2').textContent = `Opening ${name}`; let internet = false;
     if (r.hosts.length && r.kind === 'web') internet = await new Promise((ok) => { const list = r.hosts.slice(0, 5).join(', ') + (r.hosts.length > 5 ? ` and ${r.hosts.length - 5} more` : ''); note.replaceChildren(`It mentions ${list}. Some games load parts from the internet and stay blank without them. Let this one use the internet?`); bar.hidden = true; const row = h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => { row.remove(); bar.hidden = false; ok(true); } }, 'Allow internet'), h('button', { class: 'btn quiet', type: 'button', onclick: () => { row.remove(); bar.hidden = false; ok(false); } }, 'Keep it offline')); d.append(row); row.firstChild.focus(); });
     note.textContent = r.kind === 'python' ? 'Getting Python ready. The first time takes a little longer.' : 'Unpacking…';
-    const id = `my-${slug(name) || 'game'}`; await unpack(zip, { id, name, developer: '', category: r.kind === 'python' ? 'tools' : 'games', version: '1', key: String(Date.now()), trusted: false, internet, icon: null, mine: true }, (p) => bar.firstChild.style.setProperty('width', `${Math.round(p * 100)}%`));
+    const id = `my-${slug(name) || 'game'}`; await unpack(zip, { id, name, developer: '', category: r.kind === 'python' ? 'tools' : 'games', version: '1', key: String(Date.now()), trusted: false, internet, icon: pack?.icon && imageType(pack.icon) ? await dataUrl(new Blob([pack.icon], { type: `image/${imageType(pack.icon)}` })) : null, mine: true }, (p) => bar.firstChild.style.setProperty('width', `${Math.round(p * 100)}%`));
     navigator.storage?.persist?.().catch(() => {}); running = false; location.href = `player.html?id=${encodeURIComponent(id)}`;
   } catch (e) { note.textContent = e.name === 'QuotaExceededError' ? 'There is not enough space on this device.' : e.message || 'This file could not be opened.'; note.className = 'bad'; bar.remove(); d.append(h('button', { class: 'btn', type: 'button', onclick: () => d.close() }, 'Close')); }
   running = false;
