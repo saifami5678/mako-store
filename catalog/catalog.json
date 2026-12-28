@@ -119,6 +119,11 @@
       "developer": "saifami5678",
       "trusted": true,
       "updated": "2026-12-22T03:20:30.000Z",
+      "icon": "catalog/images/study-buddy-ecc94267da.png",
+      "shots": [
+        "catalog/images/study-buddy-67a047e890.png",
+        "catalog/images/study-buddy-ee7b068822.png"
+      ],
       "builds": {
         "web": {
           "version": "2026.12.22",
@@ -138,11 +143,6 @@
           "notes": "",
           "date": "2026-12-22T03:20:30.000Z"
         }
-      ],
-      "icon": "catalog/images/study-buddy-ecc94267da.png",
-      "shots": [
-        "catalog/images/study-buddy-67a047e890.png",
-        "catalog/images/study-buddy-ee7b068822.png"
       ],
       "source": {
         "repo": "saifami5678/study-buddy",
