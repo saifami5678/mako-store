@@ -118,36 +118,43 @@
       },
       "developer": "saifami5678",
       "trusted": true,
-      "updated": "2026-12-22T03:20:30.000Z",
+      "updated": "2027-01-01T05:49:39.000Z",
       "icon": "catalog/images/study-buddy-ecc94267da.png",
       "shots": [
         "catalog/images/study-buddy-67a047e890.png",
         "catalog/images/study-buddy-ee7b068822.png"
       ],
+      "source": {
+        "repo": "saifami5678/study-buddy",
+        "commit": "db00dd9b272ad1aa203609933dcde70d3ff85ed8"
+      },
       "builds": {
         "web": {
-          "version": "2026.12.22",
-          "size": 15207474,
+          "version": "2027.01.01",
+          "notes": "Weekly check: 45 facts approved, 27 refused.",
+          "size": 15213988,
           "piece": 16000000,
           "pieces": [
-            "61897d5e80a875dd6f9564bac00e005729867152d00fb4221c8d2c270bbe282f"
+            "8ec296e6838a5192c1c3b87b1098e7045fdb9f76f8f5d3930eb3b225ae98b555"
           ],
-          "sha256": "61897d5e80a875dd6f9564bac00e005729867152d00fb4221c8d2c270bbe282f",
-          "file": "catalog/packages/study-buddy-web-61897d5e80.zip"
+          "sha256": "8ec296e6838a5192c1c3b87b1098e7045fdb9f76f8f5d3930eb3b225ae98b555",
+          "file": "catalog/packages/study-buddy-web-8ec296e683.zip"
         }
       },
       "history": [
+        {
+          "platform": "web",
+          "version": "2027.01.01",
+          "notes": "Weekly check: 45 facts approved, 27 refused.",
+          "date": "2027-01-01T05:49:39.000Z"
+        },
         {
           "platform": "web",
           "version": "2026.12.22",
           "notes": "",
           "date": "2026-12-22T03:20:30.000Z"
         }
-      ],
-      "source": {
-        "repo": "saifami5678/study-buddy",
-        "commit": "574906412855ba5fded477b22bb056239108e56b"
-      }
+      ]
     },
     {
       "id": "mako-music",
