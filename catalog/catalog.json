@@ -30,29 +30,39 @@
       "card": 1,
       "developer": "saifami5678",
       "trusted": true,
-      "updated": "2026-12-27T09:57:42.000Z",
+      "updated": "2027-01-01T14:03:31.000Z",
       "icon": "catalog/images/sbs-cycle-751bc8b794.png",
       "shots": [
-        "catalog/images/sbs-cycle-403eb8947c.jpg",
-        "catalog/images/sbs-cycle-bd544edbee.jpg",
-        "catalog/images/sbs-cycle-a8ab723a77.jpg",
+        "catalog/images/sbs-cycle-c7e24891c0.jpg",
+        "catalog/images/sbs-cycle-1e8d517307.jpg",
+        "catalog/images/sbs-cycle-6fd7fea4a1.jpg",
         "catalog/images/sbs-cycle-410b35ab79.jpg",
-        "catalog/images/sbs-cycle-f70487e40c.jpg"
+        "catalog/images/sbs-cycle-3df74022e7.jpg"
       ],
+      "source": {
+        "repo": "saifami5678/SBS-Cycle-SG-Game",
+        "commit": "08493fb08236af4f16cb99e76a54201e2f2cce55"
+      },
       "builds": {
         "web": {
-          "version": "2026.12.27.3",
-          "notes": "All headings on the new game page in the same style.\nHeadings on the new game page in one colour.\nGames of 1 to 100 years, three maps, the big board, the King and his island, small games, heroes, a pickpocket and a big last picture.\nNew game file without the story.\nCharacters welcome the players and talk in short scenes; the story is gone.",
-          "size": 1666719,
+          "version": "2027.01.01",
+          "notes": "Exact stop at the destination, six levels of computer players, a box at every hub, a flip calendar, and live steps.",
+          "size": 1683585,
           "piece": 16000000,
           "pieces": [
-            "7a14842c56b9064d4e137cc800c7ade819d353031f0dbe56d8f8523c0683950c"
+            "9b9a4e888db2256d08af62156cb306db20b768b7b85c252a600ddd7952e53034"
           ],
-          "sha256": "7a14842c56b9064d4e137cc800c7ade819d353031f0dbe56d8f8523c0683950c",
-          "file": "catalog/packages/sbs-cycle-web-7a14842c56.zip"
+          "sha256": "9b9a4e888db2256d08af62156cb306db20b768b7b85c252a600ddd7952e53034",
+          "file": "catalog/packages/sbs-cycle-web-9b9a4e888d.zip"
         }
       },
       "history": [
+        {
+          "platform": "web",
+          "version": "2027.01.01",
+          "notes": "Exact stop at the destination, six levels of computer players, a box at every hub, a flip calendar, and live steps.",
+          "date": "2027-01-01T14:03:31.000Z"
+        },
         {
           "platform": "web",
           "version": "2026.12.27.3",
@@ -89,11 +99,7 @@
           "notes": "",
           "date": "2026-12-26T03:39:51.000Z"
         }
-      ],
-      "source": {
-        "repo": "saifami5678/SBS-Cycle-SG-Game",
-        "commit": "95b5f31e3922508b6b1e0f2d27531bf6638c3ffc"
-      }
+      ]
     },
     {
       "id": "study-buddy",
@@ -124,10 +130,6 @@
         "catalog/images/study-buddy-67a047e890.png",
         "catalog/images/study-buddy-ee7b068822.png"
       ],
-      "source": {
-        "repo": "saifami5678/study-buddy",
-        "commit": "db00dd9b272ad1aa203609933dcde70d3ff85ed8"
-      },
       "builds": {
         "web": {
           "version": "2027.01.01",
@@ -154,7 +156,11 @@
           "notes": "",
           "date": "2026-12-22T03:20:30.000Z"
         }
-      ]
+      ],
+      "source": {
+        "repo": "saifami5678/study-buddy",
+        "commit": "db00dd9b272ad1aa203609933dcde70d3ff85ed8"
+      }
     },
     {
       "id": "mako-music",
