@@ -30,33 +30,39 @@
       "card": 1,
       "developer": "saifami5678",
       "trusted": true,
-      "updated": "2027-01-01T14:03:31.000Z",
+      "updated": "2027-01-02T06:53:35.000Z",
       "icon": "catalog/images/sbs-cycle-751bc8b794.png",
       "shots": [
-        "catalog/images/sbs-cycle-c7e24891c0.jpg",
-        "catalog/images/sbs-cycle-1e8d517307.jpg",
-        "catalog/images/sbs-cycle-6fd7fea4a1.jpg",
-        "catalog/images/sbs-cycle-410b35ab79.jpg",
-        "catalog/images/sbs-cycle-3df74022e7.jpg"
+        "catalog/images/sbs-cycle-7fa2800b00.jpg",
+        "catalog/images/sbs-cycle-1b0400df6d.jpg",
+        "catalog/images/sbs-cycle-bfd039e5d4.jpg",
+        "catalog/images/sbs-cycle-9397b8c565.jpg",
+        "catalog/images/sbs-cycle-9f3786e836.jpg"
       ],
       "source": {
         "repo": "saifami5678/SBS-Cycle-SG-Game",
-        "commit": "08493fb08236af4f16cb99e76a54201e2f2cce55"
+        "commit": "b6fe60547eab9b7ec356452c531adc7a907ee338"
       },
       "builds": {
         "web": {
-          "version": "2027.01.01",
-          "notes": "Exact stop at the destination, six levels of computer players, a box at every hub, a flip calendar, and live steps.",
-          "size": 1683585,
+          "version": "2027.01.02",
+          "notes": "3D characters, one big page for every choice, no scroll bars, a picture guide, and a new dragon boat race.\n53 cards, Showdown, food monsters, island news, road works and the King's lorry; days, dice duels and extra bonuses are gone.",
+          "size": 4079252,
           "piece": 16000000,
           "pieces": [
-            "9b9a4e888db2256d08af62156cb306db20b768b7b85c252a600ddd7952e53034"
+            "39dc61f603c91678639de51f16d56493fa7e2b95ee6ef18be682d877843df6cc"
           ],
-          "sha256": "9b9a4e888db2256d08af62156cb306db20b768b7b85c252a600ddd7952e53034",
-          "file": "catalog/packages/sbs-cycle-web-9b9a4e888d.zip"
+          "sha256": "39dc61f603c91678639de51f16d56493fa7e2b95ee6ef18be682d877843df6cc",
+          "file": "catalog/packages/sbs-cycle-web-39dc61f603.zip"
         }
       },
       "history": [
+        {
+          "platform": "web",
+          "version": "2027.01.02",
+          "notes": "3D characters, one big page for every choice, no scroll bars, a picture guide, and a new dragon boat race.\n53 cards, Showdown, food monsters, island news, road works and the King's lorry; days, dice duels and extra bonuses are gone.",
+          "date": "2027-01-02T06:53:35.000Z"
+        },
         {
           "platform": "web",
           "version": "2027.01.01",
